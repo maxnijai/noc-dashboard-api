@@ -95,6 +95,10 @@ select:focus, .btn:hover { border-color: var(--border2); }
 thead .ptk-sticky-1, thead .ptk-sticky-2, thead .ptk-sticky-3, thead .ptk-sticky-4 { z-index:4; background:var(--bg3); }
 tbody .ptk-sticky-1, tbody .ptk-sticky-2, tbody .ptk-sticky-3, tbody .ptk-sticky-4 { background:var(--bg2); }
 tbody .ptk-sticky-4 { box-shadow: 2px 0 4px -2px rgba(0,0,0,.15); }
+/* Oncall Team full-screen planning mode (⛶ เต็มจอ): page covers the window, summary panels hidden, the roster grows to fill it */
+#page-oncallteam.active.oc-fs { position:fixed; inset:0; z-index:600; background:var(--bg); padding:10px 14px; margin:0; overflow:auto; display:block; }
+#page-oncallteam.oc-fs #oc-today-summary, #page-oncallteam.oc-fs #oc-people-panel { display:none; }
+#page-oncallteam.oc-fs #oc-table-scroll { max-height:calc(100vh - 130px) !important; }
 .oc-sticky-0 { position:sticky; left:0; width:32px; min-width:32px; z-index:3; text-align:center; }
 .oc-sticky-1 { position:sticky; left:32px; width:220px; min-width:220px; z-index:3; }
 .oc-sticky-2 { position:sticky; left:252px; width:100px; min-width:100px; z-index:3; }
@@ -2578,6 +2582,7 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
         </span>
         <span id="oc-status" style="color:var(--text); font-size:13px; font-weight:700;"></span>
         <button id="oc-reload" class="btn-secondary">Refresh</button>
+        <button id="oc-fullscreen" class="btn-secondary" title="ขยายตารางเวรเต็มหน้าจอ (กด Esc หรือกดปุ่มนี้อีกครั้งเพื่อออก)" onclick="ocToggleFullscreen()">⛶ เต็มจอ</button>
       </div>
     </div>
     <div id="oc-today-summary" style="margin-bottom:14px;"></div>
@@ -20093,6 +20098,22 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   };
 })();
 // ===== LOY KRATHONG 2026 MONITOR (end) =====
+</script>
+<script>
+// Oncall Team: ⛶ เต็มจอ - page overlay (always works) + the browser's real full screen when allowed (hides tabs/address bar).
+window.ocToggleFullscreen = function (force) {
+  const pg = document.getElementById('page-oncallteam'), btn = document.getElementById('oc-fullscreen');
+  if (!pg) return;
+  const on = typeof force === 'boolean' ? force : !pg.classList.contains('oc-fs');
+  pg.classList.toggle('oc-fs', on);
+  if (btn) btn.textContent = on ? '✕ ออกจากเต็มจอ' : '⛶ เต็มจอ';
+  try {
+    if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  } catch (e) { /* real full screen not allowed - the overlay alone still works */ }
+};
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { const pg = document.getElementById('page-oncallteam'); if (pg && pg.classList.contains('oc-fs')) window.ocToggleFullscreen(false); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { const pg = document.getElementById('page-oncallteam'); if (pg && pg.classList.contains('oc-fs') && !document.querySelector('[id$="-modal"][style*="display: block"], [id$="-modal"][style*="display:block"]')) window.ocToggleFullscreen(false); } });
 </script>
 </body>
 </html>
