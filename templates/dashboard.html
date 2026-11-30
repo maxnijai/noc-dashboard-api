@@ -3342,7 +3342,11 @@ function mbfpNextSnap() {
 function mbfpCompute(tickets) {
   const snap = mbfpNextSnap(), add = snap.hours / 24, out = [];
   (tickets || []).forEach(t => {
-    const cur = +t.over_sla_day || 0, proj = cur + add, to = mbfpBucket(proj);
+    // Over_SLA_Day from the sheet; when it is blank/0/unreadable (seen on Online SA1-4 = 4.FBB, 30 Nov 2026)
+    // fall back to the time past TARGETFINISH (remaining_hours < 0), so those tickets are not silently dropped.
+    let cur = +t.over_sla_day || 0;
+    if (!(cur > 0) && t.remaining_hours != null && +t.remaining_hours < 0) cur = -t.remaining_hours / 24;
+    const proj = cur + add, to = mbfpBucket(proj);
     if (!to) return;
     const from = mbfpFromSheet(t.Aging_Flag_Group) || mbfpBucket(cur) || 5;
     const cross = to < from;
@@ -3387,6 +3391,7 @@ window.mbfpOpen = async function (bmKey) {
       const j = await MBFP.inflight;
       const blk = (j.detail || []).filter(b => b.bookmark === MBFP_BM[MBFP.bm][0])[0];
       MBFP.rows = blk ? blk.tickets || [] : []; MBFP.ts = Date.now(); MBFP.err = '';
+      MBFP.found = blk ? blk.tickets.length : -1;   // -1 = this Bookmark is not in the API response at all
     } catch (e) { MBFP.err = String(e.message || e); MBFP.rows = null; }
     MBFP.inflight = null;
   }
@@ -3547,7 +3552,7 @@ window.mbfpRender = function () {
   const crossTot = v.base.filter(r => r.cross).length;
   ov.innerHTML = `<div role="dialog" aria-modal="true" style="background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:10px;width:min(1500px,100%);max-height:94vh;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;">
     <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;flex-wrap:wrap;">
-      <div><div style="font-size:15px;font-weight:700;">Flag Priority · ${esc(MBFP.bm === 'FBB' ? 'Online SA1-4 · 4.FBB with SA1-4' : '7.MB with SA1-4')}</div><div style="font-size:12px;color:var(--text3);margin-top:2px;">Ticket ที่จะอยู่ในกลุ่ม 1)–4) เมื่อ Snapshot 01:15 วันที่ ${dd} (อีก ${v.snap.hours.toFixed(1)} ชม.) · ข้ามเข้ากลุ่มที่เก่ากว่า ${crossTot} ใบ · ทุก Priority</div></div>
+      <div><div style="font-size:15px;font-weight:700;">Flag Priority · ${esc(MBFP.bm === 'FBB' ? 'Online SA1-4 · 4.FBB with SA1-4' : '7.MB with SA1-4')}</div><div style="font-size:12px;color:var(--text3);margin-top:2px;">${MBFP.found === -1 ? '<b style="color:#b42318;">⚠ ไม่พบ Bookmark "' + esc(MBFP_BM[MBFP.bm][0]) + '" ในข้อมูล Pending · </b>' : '<span title="ใบทั้งหมดของ Bookmark นี้ที่ได้จากหน้า Pending (ก่อนคัดเฉพาะกลุ่ม 1–4)">ใบค้างทั้งหมด ' + (MBFP.found || 0) + ' ใบ · </span>'}Ticket ที่จะอยู่ในกลุ่ม 1)–4) เมื่อ Snapshot 01:15 วันที่ ${dd} (อีก ${v.snap.hours.toFixed(1)} ชม.) · ข้ามเข้ากลุ่มที่เก่ากว่า ${crossTot} ใบ · ทุก Priority</div></div>
       <div style="display:flex;gap:8px;"><button type="button" class="btn-secondary" data-mbfp-line style="font-size:12px;padding:4px 10px;">คัดลอกสำหรับ LINE</button><button type="button" class="btn-secondary" data-mbfp-csv style="font-size:12px;padding:4px 10px;">Export CSV</button><button type="button" class="btn-secondary" data-mbfp-close style="font-size:12px;padding:4px 10px;">ปิด ✕</button></div>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;">${tiles}</div>
