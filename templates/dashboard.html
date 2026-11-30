@@ -104,6 +104,13 @@ tbody .ptk-sticky-4 { box-shadow: 2px 0 4px -2px rgba(0,0,0,.15); }
 .oc-sticky-2 { position:sticky; left:252px; width:100px; min-width:100px; z-index:3; }
 .oc-sticky-3 { position:sticky; left:352px; width:50px; min-width:50px; z-index:3; }
 .oc-sticky-4 { position:sticky; left:402px; width:150px; min-width:150px; z-index:3; }
+/* Oncall roster: thicker scrollbars (30 Nov 2026) - the horizontal one under the day columns was too thin to grab */
+#oc-table-scroll { scrollbar-width:auto; scrollbar-color:#94a3b8 var(--bg3); }
+#oc-table-scroll::-webkit-scrollbar { width:16px; height:16px; }
+#oc-table-scroll::-webkit-scrollbar-track { background:var(--bg3); border-radius:8px; }
+#oc-table-scroll::-webkit-scrollbar-thumb { background:#94a3b8; border-radius:8px; border:3px solid var(--bg3); min-width:60px; }
+#oc-table-scroll::-webkit-scrollbar-thumb:hover { background:#64748b; }
+#oc-table-scroll::-webkit-scrollbar-corner { background:var(--bg3); }
 /* Frozen only up to Team ID (30 Nov 2026) - Remark / หมายเหตุ / Tel now scroll with the day columns */
 .oc-sticky-5 { width:70px; min-width:70px; }
 .oc-sticky-6 { width:170px; min-width:170px; }
