@@ -40,6 +40,7 @@ import temp_point_improvement
 import cm_summary_log
 import historical_closed_ticket
 import sa2_risk
+import sa2_risk_live
 import ofc_monitor
 import site_capacity
 import coverage_test
@@ -3139,6 +3140,30 @@ def api_sa2_risk_export():
         return jsonify({'error': str(e)}), 400
     except Exception as e:
         log.exception("sa2-risk export failed")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/sa2-risk-live')
+def api_sa2_risk_live():
+    """SA2 Risk (read-only): rows of the INOC_Risk_SA2_Live sheet + OWS status mapped by INC."""
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        return jsonify(sa2_risk_live.get_live(gs_client, use_cache=request.args.get('fresh') != '1'))
+    except Exception as e:
+        log.exception("sa2-risk-live failed")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/sa2-risk-live/export')
+def api_sa2_risk_live_export():
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        data = sa2_risk_live.get_live(gs_client)
+        export_rows, headers = sa2_risk_live.build_export_rows(data.get('rows', []))
+        ts = datetime.now().strftime('%Y-%m-%d_%H%M')
+        file_bytes = sla_improvement._dict_rows_to_xlsx_bytes(export_rows, headers, "SA2 Risk")
+        return Response(file_bytes, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                        headers={'Content-Disposition': f'attachment; filename="sa2-risk-live-{ts}.xlsx"'})
+    except Exception as e:
+        log.exception("sa2-risk-live export failed")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/ofc-monitor')
