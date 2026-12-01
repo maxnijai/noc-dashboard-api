@@ -799,7 +799,7 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="8" cy="8" r="7" stroke="#E24B4A" stroke-width="1.5"/><circle cx="8" cy="8" r="4.2" stroke="#E24B4A" stroke-width="1.5"/><circle cx="8" cy="8" r="1.4" fill="#E24B4A"/></svg>
     Focus Priority 0 Ticket
   </div>
-  <div class="nav-item" onclick="showPage('fieldfollow')">
+  <div class="nav-item" onclick="showPage('sa2live')">
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 1.5a4 4 0 00-4 4c0 3 4 8.5 4 8.5s4-5.500 4-8.500a4 4 0 00-4-4z" stroke="#3bb7c9" stroke-width="1.3"/><circle cx="8" cy="5.500" r="1.400" fill="#3bb7c9"/></svg>
     SA2 Risk
   </div>
@@ -2623,6 +2623,65 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
 
   <!-- FLOOD NAN MONITORING -->
   <!-- LOY KRATHONG 2026 SITE SUPPORT MONITOR (event sites x SA1-4 pending tickets x OWS GGS team status) -->
+  <!-- SA2 RISK LIVE (read-only, from INOC_Risk_SA2_Live sheet + OWS status) -->
+  <div class="page" id="page-sa2live">
+    <style>
+      #page-sa2live { display:none; }
+      #page-sa2live.active { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; padding:16px 20px 40px; }
+      #page-sa2live .s2-hero { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justify-content:space-between; background:linear-gradient(110deg,#3b0a0a,#7f1d1d 55%,#b45309); color:#fff; border-radius:10px; padding:14px 18px; }
+      #page-sa2live .s2-hero h2 { margin:0; font-size:19px; color:#fff; }
+      #page-sa2live .s2-hero .s { font-size:12px; opacity:.88; margin-top:3px; }
+      #page-sa2live .s2-btns { display:flex; gap:8px; flex-wrap:wrap; }
+      #page-sa2live .s2-btns button, #page-sa2live .s2-btns a { border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); color:#fff; border-radius:6px; padding:5px 12px; font:inherit; font-size:12px; cursor:pointer; text-decoration:none; }
+      #page-sa2live .s2-btns button.copied { background:#2e9e4f; }
+      #page-sa2live .s2-live { display:inline-flex; align-items:center; gap:6px; font-weight:700; font-size:11.5px; background:rgba(255,255,255,.15); border-radius:999px; padding:2px 10px; margin-left:8px; vertical-align:3px; }
+      #page-sa2live .s2-live i { width:8px; height:8px; border-radius:50%; background:#4ade80; animation:s2p 1.4s infinite; }
+      #page-sa2live .s2-live.err i { background:#f87171; animation:none; }
+      @keyframes s2p { 50% { opacity:.3; } }
+      #page-sa2live .s2-kpis { display:grid; grid-template-columns:repeat(9,minmax(0,1fr)); gap:8px; }
+      @media (max-width:1300px) { #page-sa2live .s2-kpis { grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); } }
+      #page-sa2live .s2-k { background:var(--bg2); border:1px solid var(--border); border-left:4px solid var(--c); border-radius:8px; padding:9px 12px; cursor:pointer; }
+      #page-sa2live .s2-k.on { box-shadow:0 0 0 2px var(--c) inset; }
+      #page-sa2live .s2-k .t { font-size:11px; color:var(--text3); }
+      #page-sa2live .s2-k .n { font-size:26px; font-weight:800; color:var(--c); line-height:1.15; font-variant-numeric:tabular-nums; }
+      #page-sa2live .s2-k .d { font-size:11px; color:var(--text2); min-height:14px; }
+      #page-sa2live .s2-bar { display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
+      #page-sa2live .s2-bar .l { font-size:11px; color:var(--text3); margin-left:6px; }
+      #page-sa2live .s2-chip { border:1px solid var(--border); background:var(--bg3); color:var(--text2); border-radius:999px; padding:2px 10px; font:inherit; font-size:12px; cursor:pointer; }
+      #page-sa2live .s2-chip.on { background:#b91c1c; border-color:#b91c1c; color:#fff; }
+      #page-sa2live .s2-tw { background:var(--bg2); border:1px solid var(--border); border-radius:8px; overflow-x:auto; }
+      #page-sa2live table { border-collapse:collapse; width:100%; min-width:1350px; font-size:12.5px; }
+      #page-sa2live th { background:var(--bg3); color:var(--text3); font-size:11px; text-transform:uppercase; letter-spacing:.03em; text-align:left; padding:8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+      #page-sa2live td { padding:8px; border-bottom:1px solid var(--border); vertical-align:top; white-space:normal; }
+      #page-sa2live tr.over td { background:var(--red-bg); }
+      #page-sa2live .m { font-family:'IBM Plex Mono',Consolas,monospace; font-size:11.5px; }
+      #page-sa2live .sla { display:inline-block; font-weight:800; font-size:11.5px; border-radius:999px; padding:2px 9px; color:#fff; white-space:nowrap; }
+      #page-sa2live .risk { display:flex; align-items:center; gap:8px; }
+      #page-sa2live .risk b { font-size:22px; font-weight:800; color:#b91c1c; min-width:26px; text-align:right; }
+      #page-sa2live .pos { font-size:10.5px; font-weight:700; border-radius:4px; padding:1px 6px; white-space:nowrap; }
+      #page-sa2live .sev { font-weight:700; font-size:11px; border-radius:4px; padding:1px 6px; white-space:nowrap; }
+      #page-sa2live .ows { font-weight:700; white-space:nowrap; }
+      #page-sa2live .sub { font-size:11px; color:var(--text3); }
+      #page-sa2live .clr { display:inline-block; font-size:11px; font-weight:700; color:var(--green); background:var(--green-bg); border-radius:4px; padding:1px 6px; white-space:nowrap; }
+      #page-sa2live td.desc { width:300px; min-width:260px; max-width:330px; overflow-wrap:anywhere; white-space:normal; }
+      #page-sa2live .tel { font-family:'IBM Plex Mono',monospace; font-size:11px; border:1px solid var(--border); background:var(--bg3); border-radius:4px; padding:1px 6px; cursor:pointer; color:var(--text); margin-top:3px; display:inline-block; }
+      #page-sa2live .s2-empty { padding:30px; text-align:center; color:var(--text3); }
+      #page-sa2live .s2-err { background:var(--red-bg); color:var(--red); border-radius:8px; padding:10px 14px; font-size:12.5px; }
+      #page-sa2live.s2-war { position:fixed; inset:0; z-index:9999; overflow:auto; background:var(--bg); padding:16px; }
+      #page-sa2live.s2-war table { font-size:14px; }
+      #page-sa2live.s2-war .s2-k .n { font-size:34px; }
+    </style>
+    <div class="s2-hero">
+      <div><h2>⚠ SA2 Risk · Live <span class="s2-live" id="s2-live"><i></i>LIVE</span></h2>
+        <div class="s" id="s2-sub">INOC_Risk_SA2_Live · กำลังโหลด...</div></div>
+      <div class="s2-btns"><button id="s2-copy">📋 Copy ส่ง LINE</button><a href="/api/sa2-risk-live/export">⬇ Export Excel</a><button id="s2-refresh">⟳ Refresh</button><button id="s2-war">⛶ War Room</button></div>
+    </div>
+    <div id="s2-err"></div>
+    <div class="s2-kpis" id="s2-kpi"></div>
+    <div class="s2-bar" id="s2-bar"></div>
+    <div class="s2-tw"><table><thead><tr><th>SLA</th><th>INC / Vendor TT</th><th>Severity</th><th>Zone</th><th>Ring / Site</th><th>เสี่ยงล้ม</th><th>Description</th><th>ทีม OWS</th><th>สถานะ OWS</th><th>Alarm</th><th>Ticket</th></tr></thead><tbody id="s2-tb"></tbody></table></div>
+  </div>
+
   <div class="page" id="page-loykrathong">
     <div class="lk-hero">
       <div><div class="lk-h1">🏮 Loy Krathong 2026 · Site Support Monitor</div><div class="lk-hs" id="lk-sub">NOR1 (UPC1) + NOR2 (U2) · กำลังโหลด...</div></div>
@@ -6992,6 +7051,7 @@ function showPage(id) {
   if (id==='temppoint') { setTimeout(()=>{ if (window.initTempPointTab) window.initTempPointTab(); },50); }
   if (id==='cmsummarylog') { setTimeout(()=>{ if (window.initCmSummaryLogTab) window.initCmSummaryLogTab(); },50); }
   if (id==='historicalclosedticket') { setTimeout(()=>{ if (window.initHistoricalClosedTicketTab) window.initHistoricalClosedTicketTab(); },50); }
+  if (id==='sa2live') { setTimeout(()=>{ if (window.initSa2LiveTab) window.initSa2LiveTab(); },50); }
   if (id==='sa2risk') { setTimeout(()=>{ if (window.initSa2RiskTab) window.initSa2RiskTab(); },50); }
   if (id==='ofcmonitor') { setTimeout(()=>{ if (window.initOfcMonitorTab) window.initOfcMonitorTab(); },50); }
   if (id==='oncallteam') { setTimeout(()=>{ if (window.initOncallTeamTab) window.initOncallTeamTab(); },50); }
@@ -19915,6 +19975,119 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 </script>
 
 <script>
+// ===== SA2 RISK LIVE (begin) =====
+(function () {
+  var D = null, T = [], timer = null, F = { rg: 'ALL', sev: 'ALL', ows: 'ALL', k: '' };
+  var ST = { wait: ['❌', 'Wait Action', '#d1453d'], dep: ['🚗', 'Departed', '#d98a0b'], arr: ['🛠️', 'Arrived', '#2f6fd6'], done: ['✅', 'Completed', '#2e9e4f'], nf: ['⚪', 'ไม่มี WO ใน OWS', '#7d8a9b'] };
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function hm(iso) { return iso ? iso.slice(11, 16) : ''; }
+  function dmy(iso) { return iso ? (+iso.slice(8, 10)) + '/' + (+iso.slice(5, 7)) + ' ' + iso.slice(11, 16) : ''; }
+  function left(t) { return t.finish_dt ? (new Date(t.finish_dt) - new Date()) / 60000 : null; }
+  function dur(l) { var a = Math.abs(l), h = Math.floor(a / 60), m = Math.round(a % 60); if (m === 60) { h++; m = 0; } return (h ? h + 'ชม. ' : '') + m + 'น.'; }
+  function slaHtml(l, txt) {
+    if (l == null) return txt ? '<span class="sub">' + esc(txt) + '</span>' : '';
+    var c = l < 0 ? '#b91c1c' : l <= 120 ? '#d1453d' : l <= 360 ? '#d98a0b' : '#2e9e4f';
+    return '<span class="sla" style="background:' + c + '">' + (l < 0 ? 'เกิน ' : 'เหลือ ') + dur(l) + '</span>';
+  }
+  function isSA(s) { return /^SA/i.test(s || ''); }
+  function sevc(s) { return isSA(s) ? 'background:#fde2e1;color:#b42318' : 'background:#fdf0d8;color:#a15c07'; }
+  function posc(p) { return p === 'กลาง' ? 'background:#fde2e1;color:#b42318' : p === 'หัว' ? 'background:#e3edff;color:#1d4ed8' : 'background:#ede9fe;color:#6d28d9'; }
+  var KF = {
+    over: function (t) { var l = left(t); return l != null && l < 0; },
+    near: function (t) { var l = left(t); return l != null && l >= 0 && l <= 120; },
+    wait: function (t) { return t.ows === 'wait'; }, dep: function (t) { return t.ows === 'dep'; },
+    arr: function (t) { return t.ows === 'arr'; }, nf: function (t) { return t.ows === 'nf'; },
+    clr: function (t) { return !!t.event_end; }
+  };
+  function list() {
+    return T.filter(function (t) {
+      return (F.rg === 'ALL' || t.region === F.rg) && (F.sev === 'ALL' || (F.sev === 'SA' ? isSA(t.severity) : !isSA(t.severity)))
+        && (F.ows === 'ALL' || t.ows === F.ows) && (!F.k || !KF[F.k] || KF[F.k](t));
+    }).sort(function (a, b) { return b.risk_n - a.risk_n || ((left(a) == null ? 1e9 : left(a)) - (left(b) == null ? 1e9 : left(b))); });
+  }
+  function render() {
+    var c = function (f) { return T.filter(f).length; };
+    var sum = T.reduce(function (a, t) { return a + (t.risk_n || 0); }, 0);
+    var mx = T.length ? Math.max.apply(null, T.map(function (t) { return t.risk_n || 0; })) : 0;
+    var K = [['', 'Ticket เสี่ยง', T.length, '#7f1d1d', 'SA ' + c(function (t) { return isSA(t.severity); }) + ' · NSA ' + c(function (t) { return !isSA(t.severity); })],
+      ['', 'ไซต์เสี่ยงล้มรวม', sum, '#b91c1c', 'สูงสุด ' + mx + ' ไซต์/ใบ'], ['over', 'Over SLA', c(KF.over), '#b91c1c', ''], ['near', 'เหลือ ≤ 2 ชม.', c(KF.near), '#d1453d', ''],
+      ['wait', '❌ ยังไม่ออก', c(KF.wait), '#d1453d', 'OWS วันนี้'], ['dep', '🚗 เดินทาง', c(KF.dep), '#d98a0b', ''], ['arr', '🛠️ ถึงไซต์', c(KF.arr), '#2f6fd6', ''],
+      ['nf', '⚪ ไม่มี WO', c(KF.nf), '#7d8a9b', 'ยังไม่ได้ Dispatch'], ['clr', '✅ Alarm Clear', c(KF.clr), '#2e9e4f', 'มี Event End Time']];
+    $('s2-kpi').innerHTML = K.map(function (k) { return '<div class="s2-k' + (k[0] && F.k === k[0] ? ' on' : '') + '" style="--c:' + k[3] + '" data-s2k="' + k[0] + '" title="' + (k[0] ? 'คลิกเพื่อกรอง' : '') + '"><div class="t">' + k[1] + '</div><div class="n">' + k[2] + '</div><div class="d">' + k[4] + '</div></div>'; }).join('');
+    var L = list();
+    function chips(key, opts) { return opts.map(function (o) { return '<button class="s2-chip' + (F[key] === o[0] ? ' on' : '') + '" data-s2f="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join(''); }
+    $('s2-bar').innerHTML = '<span class="l">Region</span>' + chips('rg', [['ALL', 'ทั้งหมด'], ['NOR1', 'NOR1'], ['NOR2', 'NOR2']]) +
+      '<span class="l">Severity</span>' + chips('sev', [['ALL', 'ทั้งหมด'], ['SA', 'SA'], ['NSA', 'NSA']]) +
+      '<span class="l">สถานะ OWS</span>' + chips('ows', [['ALL', 'ทั้งหมด'], ['wait', '❌ ยังไม่ออก'], ['dep', '🚗 เดินทาง'], ['arr', '🛠️ ถึงไซต์'], ['done', '✅ Completed'], ['nf', '⚪ ไม่มี WO']]) +
+      '<span style="flex:1"></span><span class="l">' + L.length + ' ใบ</span>';
+    if (!L.length) { $('s2-tb').innerHTML = '<tr><td colspan="11" class="s2-empty">' + (T.length ? 'ไม่มี Ticket ตามตัวกรอง' : (D ? 'ไม่มี Ticket เสี่ยง SA2 ตอนนี้ 🎉' : 'กำลังโหลด...')) + '</td></tr>'; return; }
+    $('s2-tb').innerHTML = L.map(function (t) {
+      var s = ST[t.ows] || ST.nf, l = left(t);
+      return '<tr class="' + (l != null && l < 0 ? 'over' : '') + '"><td>' + slaHtml(l, t.sla_text) + '<div class="sub" style="margin-top:3px">Finish ' + esc(dmy(t.finish_dt)) + '</div></td>' +
+        '<td><div class="m"><b>' + esc(t.inc) + '</b></div><div class="sub m">' + esc(t.vendor_tt || '-') + '</div></td>' +
+        '<td><span class="sev" style="' + sevc(t.severity) + '">' + esc(t.severity) + '</span></td><td>' + esc(t.zone) + '</td>' +
+        '<td><b>' + esc(t.ring) + '</b><div class="sub m">' + esc(t.site) + '</div></td>' +
+        '<td><div class="risk"><b>' + (t.risk_n || '-') + '</b><div>' + (t.risk_pos ? '<span class="pos" style="' + posc(t.risk_pos) + '">' + esc(t.risk_pos) + ' Ring</span>' : '') + '<div class="sub">' + esc(t.risk_head) + '</div></div></div></td>' +
+        '<td class="desc">' + esc(t.description) + '</td>' +
+        '<td>' + (t.team_code ? '<b>' + esc(t.team_code) + '</b><div class="sub">' + esc(t.team_user) + '</div>' + (t.team_tel ? '<span class="tel" data-s2tel="' + esc(t.team_tel) + '" title="กดเพื่อคัดลอกเบอร์">📞 ' + esc(t.team_tel) + '</span>' : '') : '<span class="sub">-</span>') + '</td>' +
+        '<td><span class="ows" style="color:' + s[2] + '">' + s[0] + ' ' + s[1] + (t.ows_at ? ' ' + esc(t.ows_at) : '') + '</span>' + (t.ows_wo_status ? '<div class="sub">WO: ' + esc(t.ows_wo_status) + '</div>' : '') + '</td>' +
+        '<td>' + (t.event_end ? '<span class="clr">✅ Clear ' + esc(hm(t.event_end)) + '</span>' : '<span class="sub">ยังไม่ Clear</span>') + '</td>' +
+        '<td class="sub">' + esc(t.ticket_status) + '</td></tr>';
+    }).join('');
+  }
+  function lineText() {
+    var L = list(), now = new Date();
+    var p2 = function (n) { return ('0' + n).slice(-2); };
+    var sum = L.reduce(function (a, t) { return a + (t.risk_n || 0); }, 0);
+    var out = ['⚠ SA2 Risk · ' + now.getDate() + '/' + (now.getMonth() + 1) + ' ' + p2(now.getHours()) + ':' + p2(now.getMinutes()) + ' น.', 'ทั้งหมด ' + L.length + ' ใบ · เสี่ยงล้มรวม ' + sum + ' ไซต์'];
+    ['NOR1', 'NOR2', ''].forEach(function (rg) {
+      var G = L.filter(function (t) { return (t.region || '') === rg; }); if (!G.length) return;
+      out.push('', '━━ ' + (rg || 'อื่นๆ') + ' · ' + G.length + ' ใบ ━━');
+      G.forEach(function (t, i) {
+        var l = left(t), s = ST[t.ows] || ST.nf;
+        out.push((i + 1) + '. ' + t.inc + ' · ' + t.severity + ' · ' + t.zone);
+        out.push('   🔗 ' + t.ring + ' ' + t.site + ' · เสี่ยงล้ม ' + t.risk_n + ' ไซต์' + (t.risk_pos ? ' (' + t.risk_pos + ' Ring)' : ''));
+        out.push('   ⏱ ' + (l == null ? (t.sla_text || '-') : (l < 0 ? 'เกิน ' : 'เหลือ ') + dur(l)) + ' · ' + s[0] + ' ' + s[1] + (t.ows_at ? ' ' + t.ows_at : '') + (t.team_code ? ' · ' + t.team_code : '') + (t.event_end ? ' · ✅ Alarm Clear ' + hm(t.event_end) : ''));
+      });
+    });
+    return out.join('\n');
+  }
+  function copy(text, btn) {
+    function ok() { if (!btn) return; var o = btn.textContent; btn.textContent = '✓ Copied'; btn.classList.add('copied'); setTimeout(function () { btn.textContent = o; btn.classList.remove('copied'); }, 1500); }
+    function fb() { var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { } ta.remove(); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fb); else fb();
+  }
+  function load(fresh) {
+    return fetch('/api/sa2-risk-live' + (fresh ? '?fresh=1' : '')).then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || r.status); return j; }); })
+      .then(function (j) {
+        D = j; T = j.rows || []; $('s2-err').innerHTML = ''; $('s2-live').classList.remove('err');
+        $('s2-sub').textContent = 'INOC_Risk_SA2_Live · อัปเดตชีต ' + (j.sheet_updated_at ? dmy(j.sheet_updated_at) : '-') + ' · ดึงล่าสุด ' + hm(j.fetched_at) + ' · ดึงใหม่ทุก 1 นาที · เรียงตามจำนวนไซต์เสี่ยงล้ม' + (j.ows_ok ? '' : ' · ⚠ อ่านชีต OWS ไม่ได้');
+        render();
+      }).catch(function (e) {
+        $('s2-live').classList.add('err');
+        $('s2-err').innerHTML = '<div class="s2-err">โหลดชีต SA2 Risk ไม่สำเร็จ: ' + esc(e.message) + ' (ตรวจว่าแชร์ชีตให้ Service Account แล้ว)</div>';
+        render();
+      });
+  }
+  document.addEventListener('click', function (e) {
+    var pg = $('page-sa2live'); if (!pg || !pg.contains(e.target)) return;
+    var b = e.target.closest('[data-s2f]'); if (b) { F[b.dataset.s2f] = b.dataset.v; render(); return; }
+    var k = e.target.closest('[data-s2k]'); if (k && k.dataset.s2k) { F.k = F.k === k.dataset.s2k ? '' : k.dataset.s2k; render(); return; }
+    var tel = e.target.closest('[data-s2tel]'); if (tel) { copy(tel.dataset.s2tel, null); tel.textContent = '✓ ' + tel.dataset.s2tel; return; }
+    if (e.target.id === 's2-copy') copy(lineText(), e.target);
+    if (e.target.id === 's2-refresh') load(true);
+    if (e.target.id === 's2-war') pg.classList.toggle('s2-war');
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var pg = $('page-sa2live'); if (pg) pg.classList.remove('s2-war'); } });
+  window.initSa2LiveTab = function () {
+    load(false);
+    if (!timer) timer = setInterval(function () { var pg = $('page-sa2live'); if (pg && pg.classList.contains('active')) load(false); else render(); }, 60000);
+  };
+  window.__s2LineText = lineText;
+})();
+// ===== SA2 RISK LIVE (end) =====
+
 // ===== LOY KRATHONG 2026 MONITOR (begin) =====
 (function () {
   const PROV = { CMI: 'เชียงใหม่', LPG: 'ลำปาง', MHS: 'แม่ฮ่องสอน', LPN: 'ลำพูน', CRI: 'เชียงราย', PYO: 'พะเยา',
