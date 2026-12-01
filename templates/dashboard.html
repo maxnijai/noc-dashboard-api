@@ -13747,7 +13747,7 @@ loadData();
   let ofcQChip = 'all', ofcQExpanded = false;
   function ofcTeamParts(team) {
     const t = String(team || '');
-    const tel = (t.match(/Tel\.?\s*:?\s*(0\d{8,9})/i) || [])[1] || '';
+    const tel = (t.match(/Tel\.?\s*:?\s*(0\d{8,9})/i) || t.match(/BBT[._\s]+(0\d{8,9})/i) || [])[1] || '';   // old "Tel.0812..." / new GGS "..._BBT.0963282446_O29"
     const code = t.split('(')[0].trim();
     const name = ((t.match(/\(\s*([^_\s)]+)/) || [])[1] || '');
     return { code: code || t, name, tel };
