@@ -223,6 +223,47 @@ def _safe_str(v):
     return str(v).strip()
 
 
+_LEGACY_COLS = ["insert_time", "Source Ticket ID", "Region", "Skill", "Team", "Site ID", "Status", "Severity",
+                "Require Finish Time", "Departed", "Arrived", "Completed", "Closed", "Pause/Resume Time",
+                "Alarm Description", "Subject", "Owner"]
+
+
+def _new_ggs_as_legacy(rows):
+    """New GGS "data" tab -> the old Daily sheet's shape, so the rest of this module is unchanged.
+      Region  "NOR_CRI" -> "NOR" (any NOR_*; NOE_* etc. stay as they are and are filtered out as before)
+      Skill   the new sheet says "NOP" for everyone - an OFC work order is one whose Team code has "-OFC-"
+      Team    "CODE ( Team Full Name )" like the old sheet (the phone number sits in Team Full Name)
+      Ticket  the INC number, from Source Ticket ID or External TicketID (the new sheet puts it in either)
+      Status  "dispatched" -> "Dispatched" (old spelling)"""
+    if not rows:
+        return []
+    col = {name.strip(): i for i, name in enumerate(rows[0]) if name.strip()}
+
+    def get(row, name):
+        i = col.get(name)
+        return str(row[i]).strip() if i is not None and i < len(row) else ""
+    out = [list(_LEGACY_COLS)]
+    for row in rows[1:]:
+        if not row or not any(row):
+            continue
+        team, full = get(row, "Team"), get(row, "Team Full Name")
+        src, ext = get(row, "Source Ticket ID"), get(row, "External TicketID")
+        tid = next((t for t in (src, ext) if t.upper().startswith("INC")), src or ext)
+        region = get(row, "Region")
+        status = get(row, "Status")
+        out.append([
+            get(row, "insert_time"), tid,
+            "NOR" if region.upper().startswith("NOR") else region,
+            "OFC" if "-OFC-" in team.upper() else get(row, "Skill"),
+            f"{team} ( {full} )" if team and full else (team or full),
+            get(row, "Site ID"), status[:1].upper() + status[1:] if status else "",
+            get(row, "Severity"), get(row, "Require Finish Time"),
+            get(row, "Departed"), get(row, "Arrived"), get(row, "Completed"), get(row, "Closed"),
+            get(row, "Pause/Resume Time"), get(row, "Alarm Description"), get(row, "Subject"), get(row, "Owner"),
+        ])
+    return out
+
+
 def build_ticket_mapping(gs_client, use_cache=True):
     """Returns (mapping, header) where mapping is
     {ticket_id_upper: {"bookmark", "district", "filter_province"}} from
@@ -369,7 +410,14 @@ def build_ofc_monitor_response(gs_client, force_refresh=False):
     # without this, clicking Refresh within the same 5-minute window
     # would silently re-serve the same cached data, making the button
     # look broken even though a real HTTP round-trip did happen.
-    daily_rows = mateline_status.fetch_legacy_daily_rows(gs_client, use_cache=not force_refresh)   # old GGS Daily sheet on purpose - see mateline_status.fetch_legacy_daily_rows
+    # 1 Dec 2026: the old "Daily" sheet stopped updating (last round 2026-11-30 13:42:11) - the work-order list now
+    # comes from the NEW GGS sheet (Console OWS APIs, tab data), reshaped to the old columns by _new_ggs_as_legacy().
+    # The old sheet is only a fallback if the new one cannot be read at all.
+    try:
+        daily_rows = _new_ggs_as_legacy(mateline_status.fetch_ggs_daily_rows(gs_client, use_cache=not force_refresh))
+    except Exception:
+        log.exception("OFC monitor: new GGS sheet unreadable - falling back to the old Daily sheet (may be stale)")
+        daily_rows = mateline_status.fetch_legacy_daily_rows(gs_client, use_cache=not force_refresh)
     mapping, mapping_header = build_ticket_mapping(gs_client, use_cache=not force_refresh)
     try:
         remarks = load_ofc_remarks(gs_client, use_cache=not force_refresh)
