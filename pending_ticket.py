@@ -2490,6 +2490,7 @@ def build_p0_aging_detail(gs_client, group, bucket):
                 "det": str(w.get("detail", "") or "").strip(),
                 "plan": str(w.get("plan_closed_date", "") or "").strip(),
                 "over": round((ref - tf).total_seconds() / 86400, 2) if tf else None,
+                "over_now": round((now_dt.replace(tzinfo=None) - tf.replace(tzinfo=None)).total_seconds() / 86400, 2) if tf else None,
             })
     out.sort(key=lambda t: (-t["na"], -(t["over"] or 0)))
     return {"generated_at": now_dt.strftime("%Y-%m-%d %H:%M:%S"), "group": group, "bucket": bucket,
