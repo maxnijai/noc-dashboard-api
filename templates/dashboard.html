@@ -3383,9 +3383,9 @@ function p0agpRender() {
   if (!P0AGP.data) body = '<div class="p0agp-msg">กำลังโหลด…</div>';
   else if (P0AGP.data.error) body = `<div class="p0agp-msg" style="color:var(--red)">โหลดไม่สำเร็จ: ${p0agpEsc(P0AGP.data.error)}</div>`;
   else if (!rows.length) body = '<div class="p0agp-msg">ไม่มี Ticket</div>';
-  else body = `<div class="p0agp-tw"><table><thead><tr><th>#</th><th>TICKETID</th><th>Mateline Status<br>(OWS GGS)</th><th>SUBJECT</th><th>จังหวัด / อำเภอ</th><th>รายละเอียด</th><th>Plan Closed Date</th></tr></thead><tbody>${rows.map((t, i) => {
+  else body = `<div class="p0agp-tw"><table><thead><tr><th>#</th><th>TICKETID</th><th>Mateline Status<br>(OWS GGS)</th><th style="text-align:right">Over SLA<br>(วัน)</th><th>SUBJECT</th><th>จังหวัด / อำเภอ</th><th>รายละเอียด</th><th>Plan Closed Date</th></tr></thead><tbody>${rows.map((t, i) => {
       const bk = t.plan && t.plan < today;
-      return `<tr><td class="n">${i + 1}</td><td class="tid">${p0agpEsc(t.id)}${P0AGP.g === 'ALL' ? `<div class="gtag">${p0agpEsc((window.P0_CARD_NAME || {})[t.g] || t.g)}</div>` : ''}</td><td><span class="ms" style="background:${P0AGP_MS[t.ms] || '#64748b'}">${p0agpEsc(t.ms)}</span></td><td class="subj">${p0agpEsc(t.subj)}</td><td class="pv"><b>${p0agpEsc(t.prov)}</b><span>${p0agpEsc(t.dist)}</span></td><td class="det">${t.det ? p0agpEsc(t.det) : '<span class="emp">ยังไม่กรอก</span>'}</td><td>${t.plan ? `<span class="pd${bk ? ' bk' : ''}">${bk ? '⚠ ' : ''}${p0agpEsc(t.plan)}</span>` : '<span class="emp">ยังไม่มี Plan</span>'}</td></tr>`;
+      return `<tr><td class="n">${i + 1}</td><td class="tid">${p0agpEsc(t.id)}${P0AGP.g === 'ALL' ? `<div class="gtag">${p0agpEsc((window.P0_CARD_NAME || {})[t.g] || t.g)}</div>` : ''}</td><td><span class="ms" style="background:${P0AGP_MS[t.ms] || '#64748b'}">${p0agpEsc(t.ms)}</span></td><td class="ov">${t.over_now != null ? `<b style="color:${t.over_now >= 30 ? '#8B2E2E' : t.over_now >= 7 ? '#c62828' : t.over_now >= 0 ? '#b45309' : 'var(--text2)'}">${t.over_now >= 0 ? t.over_now.toFixed(1) + ' วัน' : 'ยังไม่เกิน'}</b>${t.over != null ? `<span>@01:15 → ${t.over.toFixed(1)}</span>` : ''}` : '–'}</td><td class="subj">${p0agpEsc(t.subj)}</td><td class="pv"><b>${p0agpEsc(t.prov)}</b><span>${p0agpEsc(t.dist)}</span></td><td class="det">${t.det ? p0agpEsc(t.det) : '<span class="emp">ยังไม่กรอก</span>'}</td><td>${t.plan ? `<span class="pd${bk ? ' bk' : ''}">${bk ? '⚠ ' : ''}${p0agpEsc(t.plan)}</span>` : '<span class="emp">ยังไม่มี Plan</span>'}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   const foot = `<div class="p0agp-f">เรียง: ยังไม่มี Action ก่อน → เกิน SLA มากสุด · ⚠ แดง = Plan Closed Date เลยกำหนด${P0AGP.data && !P0AGP.data.error && !P0AGP.data.mateline_ok ? ' · ⚠ อ่านชีต OWS GGS ไม่ได้ สถานะจึงเป็น “ไม่พบ” ทั้งหมด' : ''}${P0AGP.data && P0AGP.data.generated_at ? ' · ข้อมูล ณ ' + p0agpEsc(P0AGP.data.generated_at.slice(11, 16)) : ''}</div>`;
   ov.innerHTML = `<div class="p0agp-md">${head}${body}${foot}</div>`;
@@ -3411,7 +3411,7 @@ function p0agpLine(btn) {
   const L = [`📌 ${p0agpTitle()} · P0 · ${P0AG_FULL[P0AGP.b]} @01:15${P0AGP.only ? ' · ❌ ยังไม่มี Action' : ''}`, `อัปเดต ${now.getUTCDate()}/${now.getUTCMonth() + 1} ${hm} น. · ${rows.length} ใบ`];
   Object.keys(by).sort((a, b) => a.localeCompare(b, 'th')).forEach(k => {
     L.push('', `📍 ${k} (${by[k].length})`);
-    by[k].forEach((t, i) => L.push(`${i + 1}. ${t.id} · ${t.na ? '❌' : '✅'} ${t.ms} · ${t.subj}${t.plan ? ' · Plan ' + t.plan : ''}`));
+    by[k].forEach((t, i) => L.push(`${i + 1}. ${t.id} · ${t.na ? '❌' : '✅'} ${t.ms}${t.over_now != null && t.over_now >= 0 ? ' · เกิน ' + t.over_now.toFixed(1) + ' วัน' : ''} · ${t.subj}${t.plan ? ' · Plan ' + t.plan : ''}`));
   });
   const text = L.join('\n'), ok = () => { const o = btn.textContent; btn.textContent = '✓ คัดลอกแล้ว'; setTimeout(() => { btn.textContent = o; }, 1500); };
   const fb = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { } ta.remove(); };
@@ -3419,8 +3419,8 @@ function p0agpLine(btn) {
 }
 function p0agpCsv() {
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-  const out = [['Group', 'TICKETID', 'Mateline Status', 'SUBJECT', 'Province', 'District', 'รายละเอียด', 'Plan Closed Date', 'Over SLA @01:15 (วัน)'].map(q).join(',')]
-    .concat(p0agpRows().map(t => [t.g, t.id, t.ms, t.subj, t.prov, t.dist, t.det, t.plan, t.over].map(q).join(',')));
+  const out = [['Group', 'TICKETID', 'Mateline Status', 'SUBJECT', 'Province', 'District', 'รายละเอียด', 'Plan Closed Date', 'Over SLA ตอนนี้ (วัน)', 'Over SLA @01:15 (วัน)'].map(q).join(',')]
+    .concat(p0agpRows().map(t => [t.g, t.id, t.ms, t.subj, t.prov, t.dist, t.det, t.plan, t.over_now, t.over].map(q).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\n')], { type: 'text/csv;charset=utf-8' }));
   a.download = 'P0_' + P0AGP.g + '_' + P0AG_LBL[P0AGP.b].replace(/[<>]/g, m => m === '<' ? 'lt' : 'gt') + (P0AGP.only ? '_noaction' : '') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
@@ -3445,7 +3445,7 @@ document.addEventListener('click', e => {
     '.p0agp-tw .tid{font-weight:700;white-space:nowrap}.p0agp-tw .gtag{font-size:10px;font-weight:600;color:var(--text3)}' +
     '.p0agp-tw .ms{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:2px 8px;white-space:nowrap;color:#fff}' +
     '.p0agp-tw td{white-space:normal}.p0agp-tw .subj{width:340px;min-width:260px;max-width:360px;word-break:break-all;overflow-wrap:anywhere}.p0agp-tw .pv b{display:block}.p0agp-tw .pv span{font-size:11px;color:var(--text3)}' +
-    '.p0agp-tw .det{max-width:300px;color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere}.p0agp-tw .pd{white-space:nowrap}' +
+    '.p0agp-tw .det{max-width:300px;color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere}.p0agp-tw .pd{white-space:nowrap}.p0agp-tw .ov{text-align:right;white-space:nowrap}.p0agp-tw .ov b{display:block;font-size:13px}.p0agp-tw .ov span{font-size:10.5px;color:var(--text3)}' +
     '.p0agp-tw .pd.bk{color:#b42318;font-weight:700;background:#fde2e1;border-radius:4px;padding:1px 6px}.p0agp-tw .emp{color:var(--text3);font-style:italic}' +
     '.p0agp-msg{padding:28px;color:var(--text3);text-align:center}.p0agp-f{padding:8px 16px;color:var(--text3);font-size:11px;border-top:1px solid var(--border)}';
   document.head.appendChild(st);
