@@ -21,6 +21,7 @@ from pending_ticket import (
     build_p0_snapshot_comparison,
     build_p0_daily_trend,
     build_p0_drilldown,
+    build_p0_aging_detail,
     build_nsa34_flag_breakdown,
     build_nsa34_p2,
     build_nsa34_flag_history,
@@ -3390,6 +3391,18 @@ def api_site_neighbours():
         return jsonify({'error': str(e)}), 404
     except Exception as e:
         log.exception("site-neighbours API failed")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/p0-aging-detail')
+def api_p0_aging_detail():
+    """Tickets behind one Aging tile on a Focus P0 card (popup)."""
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        return jsonify(build_p0_aging_detail(gs_client, request.args.get('g', 'ALL'), request.args.get('b', '0')))
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        log.exception("p0-aging-detail API failed")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/p0-drilldown')

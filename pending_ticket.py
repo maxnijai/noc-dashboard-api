@@ -2435,6 +2435,67 @@ def _dd_daily_extras(gs_client, today_str=None):
     return out
 
 
+_AG_ST_TEXT = {"wait": "Wait Action", "dep": "Departed", "arr": "Arrived", "done": "Completed", "closed": "Closed"}
+
+
+def build_p0_aging_detail(gs_client, group, bucket):
+    """Tickets behind one Aging tile on a Focus P0 card (explicit request: click the
+    number -> popup). Same rule as the tile (_p0_aging_forecast_by_group): P0 at the next
+    01:15 (FBB P0+P1), aging bucket as it will stand at 01:15, NOR1/NOR2, allowed
+    severities, CORP excluded. group = MB/FBB/NW_NSA12/NSA34 or ALL (every group, one
+    record per (ticket, group) like the TOTAL P0 card). bucket = 0..4 (>30d .. <1d).
+    na = 1 when there is no Mateline action today (the tile's ❌ rule). Read-only."""
+    from ticket_views import row_matches_view
+    from datetime import timedelta as _td
+    bucket = int(bucket)
+    groups = list(P0_COMPARISON_GROUPS) if group == "ALL" else [group]
+    if bucket not in range(5) or any(g not in P0_COMPARISON_GROUPS for g in groups):
+        raise ValueError("bad group/bucket")
+    live_rows = fetch_live_rows(gs_client)
+    now_dt = bangkok_now()
+    ref = (now_dt + _td(days=1)).replace(hour=1, minute=15, second=0, microsecond=0)
+    extras = _dd_daily_extras(gs_client, now_dt.strftime("%Y-%m-%d"))
+    try:
+        wl = load_work_log(gs_client)
+    except Exception:
+        log.exception("p0 aging detail: work log unreadable - detail/plan left blank")
+        wl = {}
+    apply_tog = _rows_have_owner_group(live_rows)
+    out = []
+    for r in live_rows:
+        if str(r.get("Region", "")).strip() not in PENDING_TICKET_REGIONS:
+            continue
+        if str(r.get("SEVERITY", "")).strip() not in ALLOWED_SEVERITIES:
+            continue
+        if not _owner_group_ok(r, apply_tog):
+            continue
+        if _fc_aging_idx(r.get("TARGETFINISH"), ref) != bucket:
+            continue
+        priority = _classify_priority_at(r.get("TARGETFINISH"), ref)
+        tid = str(r.get("TICKETID", "")).strip()
+        for key in groups:
+            if not row_matches_view(r, key) or priority not in _p0_allowed(key):
+                continue
+            ex = extras.get(tid.upper()) if extras else None
+            st = (ex or {}).get("st") or "wait"
+            w = wl.get(tid, {}) if isinstance(wl, dict) else {}
+            tf = _parse_dt(r.get("TARGETFINISH"))
+            out.append({
+                "id": tid, "g": key, "pr": priority,
+                "ms": _AG_ST_TEXT.get(st, st) if ex else "(ไม่พบใน MatelineX)",
+                "na": 1 if st == "wait" else 0,
+                "subj": str(r.get("SUBJECT", "") or "").strip(),
+                "prov": (_extract_region_province(r.get("TRUEOWNERGROUP"))[1] if apply_tog else None) or str(r.get("PROVINCE", "") or "").strip() or "(ไม่ระบุ)",
+                "dist": str(r.get("DISTRICT", "") or "").strip(),
+                "det": str(w.get("detail", "") or "").strip(),
+                "plan": str(w.get("plan_closed_date", "") or "").strip(),
+                "over": round((ref - tf).total_seconds() / 86400, 2) if tf else None,
+            })
+    out.sort(key=lambda t: (-t["na"], -(t["over"] or 0)))
+    return {"generated_at": now_dt.strftime("%Y-%m-%d %H:%M:%S"), "group": group, "bucket": bucket,
+            "mateline_ok": bool(extras), "tickets": out}
+
+
 def _dd_coord(v, lo, hi):
     try:
         f = float(v)
