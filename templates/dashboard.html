@@ -3380,7 +3380,7 @@ let P0ST = { sel: '' };
 const P0AGP = { g: '', b: 0, only: false, data: null, ts: 0, key: '' };
 const P0AGP_MS = { 'Wait Action': '#E24B4A', '(ไม่พบใน MatelineX)': '#94a3b8', 'Departed': '#3b82f6', 'Arrived': '#e08a1e', 'Completed': '#3f9142', 'Closed': '#64748b' };
 function p0agpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function p0agpRows() { const T = (P0AGP.data && P0AGP.data.tickets) || []; return P0AGP.only ? T.filter(t => t.na) : T; }
+function p0agpRows() { const T = (P0AGP.data && P0AGP.data.tickets) || [], ov = t => (t.over_now != null ? t.over_now : t.over != null ? t.over : -1e9); return (P0AGP.only ? T.filter(t => t.na) : T.slice()).sort((a, b) => ov(b) - ov(a)); }   // Over SLA, most first
 function p0agpOv() {
   let ov = document.getElementById('p0agp-ov');
   if (ov) return ov;
@@ -3410,7 +3410,7 @@ function p0agpRender() {
       const bk = t.plan && t.plan < today;
       return `<tr><td class="n">${i + 1}</td><td class="tid">${p0agpEsc(t.id)}${P0AGP.g === 'ALL' ? `<div class="gtag">${p0agpEsc((window.P0_CARD_NAME || {})[t.g] || t.g)}</div>` : ''}</td><td><span class="ms" style="background:${P0AGP_MS[t.ms] || '#64748b'}">${p0agpEsc(t.ms)}</span></td><td class="ov">${t.over_now != null ? `<b style="color:${t.over_now >= 30 ? '#8B2E2E' : t.over_now >= 7 ? '#c62828' : t.over_now >= 0 ? '#b45309' : 'var(--text2)'}">${t.over_now >= 0 ? t.over_now.toFixed(1) + ' วัน' : 'ยังไม่เกิน'}</b>${t.over != null ? `<span>@01:15 → ${t.over.toFixed(1)}</span>` : ''}` : '–'}</td><td class="subj" data-lb="SUBJECT">${p0agpEsc(t.subj)}</td><td class="pv" data-lb="จังหวัด / อำเภอ"><b>${p0agpEsc(t.prov)}</b><span>${p0agpEsc(t.dist)}</span></td><td class="det" data-lb="รายละเอียด">${t.det ? p0agpEsc(t.det) : '<span class="emp">ยังไม่กรอก</span>'}</td><td class="pl" data-lb="Plan Closed Date">${t.plan ? `<span class="pd${bk ? ' bk' : ''}">${bk ? '⚠ ' : ''}${p0agpEsc(t.plan)}</span>` : '<span class="emp">ยังไม่มี Plan</span>'}</td></tr>`;
     }).join('')}</tbody></table></div>`;
-  const foot = `<div class="p0agp-f">เรียง: ยังไม่มี Action ก่อน → เกิน SLA มากสุด · ⚠ แดง = Plan Closed Date เลยกำหนด${P0AGP.data && !P0AGP.data.error && !P0AGP.data.mateline_ok ? ' · ⚠ อ่านชีต OWS GGS ไม่ได้ สถานะจึงเป็น “ไม่พบ” ทั้งหมด' : ''}${P0AGP.data && P0AGP.data.generated_at ? ' · ข้อมูล ณ ' + p0agpEsc(P0AGP.data.generated_at.slice(11, 16)) : ''}</div>`;
+  const foot = `<div class="p0agp-f">เรียง: Over SLA มากไปน้อย · ⚠ แดง = Plan Closed Date เลยกำหนด${P0AGP.data && !P0AGP.data.error && !P0AGP.data.mateline_ok ? ' · ⚠ อ่านชีต OWS GGS ไม่ได้ สถานะจึงเป็น “ไม่พบ” ทั้งหมด' : ''}${P0AGP.data && P0AGP.data.generated_at ? ' · ข้อมูล ณ ' + p0agpEsc(P0AGP.data.generated_at.slice(11, 16)) : ''}</div>`;
   ov.innerHTML = `<div class="p0agp-md">${head}${body}${foot}</div>`;
   ov.style.display = 'flex';
 }
