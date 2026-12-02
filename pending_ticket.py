@@ -2328,7 +2328,7 @@ def _p0_aging_forecast_by_group(rows, reference_dt):
     group's 5 numbers add up to its card number. Returns {key: {"all": [5 ints], "prov": {prov: [5 ints]}}}."""
     from ticket_views import row_matches_view
     apply_tog = _rows_have_owner_group(rows)
-    out = {k: {"all": [0] * 5, "prov": {}} for k in P0_COMPARISON_GROUPS}
+    out = {k: {"all": [0] * 5, "prov": {}, "tall": [0] * 6, "tprov": {}} for k in P0_COMPARISON_GROUPS}
     for r in rows:
         if str(r.get("Region", "")).strip() not in PENDING_TICKET_REGIONS:
             continue
@@ -2338,11 +2338,14 @@ def _p0_aging_forecast_by_group(rows, reference_dt):
             continue
         priority = _classify_priority_at(r.get("TARGETFINISH"), reference_dt)
         idx = _fc_aging_idx(r.get("TARGETFINISH"), reference_dt)
-        if idx is None:
-            continue
+        tidx = 5 if idx is None else idx   # Total Pending: within SLA (or no TARGETFINISH) = bucket 5
         prov = (_extract_region_province(r.get("TRUEOWNERGROUP"))[1] if apply_tog else None) or "(ไม่ระบุ)"
         for key in P0_COMPARISON_GROUPS:
-            if not row_matches_view(r, key) or priority not in _p0_allowed(key):
+            if not row_matches_view(r, key):
+                continue
+            out[key]["tall"][tidx] += 1
+            out[key]["tprov"].setdefault(prov, [0] * 6)[tidx] += 1
+            if idx is None or priority not in _p0_allowed(key):
                 continue
             out[key]["all"][idx] += 1
             out[key]["prov"].setdefault(prov, [0] * 5)[idx] += 1
@@ -2705,6 +2708,7 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
 
     aging_fc = None
     overall_aging_fc = overall_prov_aging_fc = None
+    overall_total_aging_fc = overall_tprov_aging_fc = None
     try:
         aging_fc = _p0_aging_forecast_by_group(live_rows, current_reference_dt)
         for key in P0_COMPARISON_GROUPS:
@@ -2717,9 +2721,19 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
                 acc = overall_prov_aging_fc.setdefault(prov, [0] * 5)
                 for i in range(5):
                     acc[i] += arr[i]
+        overall_total_aging_fc = [sum(aging_fc[k]["tall"][i] for k in P0_COMPARISON_GROUPS) for i in range(6)]
+        overall_tprov_aging_fc = {}
+        for k in P0_COMPARISON_GROUPS:
+            if current_total_counts and sum(aging_fc[k]["tall"]) != current_total_counts[k]:
+                log.warning("Total aging forecast: group %s sums to %s, card says %s", k, sum(aging_fc[k]["tall"]), current_total_counts[k])
+            for prov, arr in aging_fc[k]["tprov"].items():
+                acc = overall_tprov_aging_fc.setdefault(prov, [0] * 6)
+                for i in range(6):
+                    acc[i] += arr[i]
     except Exception:
         log.exception("build_p0_snapshot_comparison: aging forecast failed - cards render without it")
         aging_fc = overall_aging_fc = overall_prov_aging_fc = None
+        overall_total_aging_fc = overall_tprov_aging_fc = None
 
     site_type_mb = None
     try:
@@ -2752,6 +2766,8 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         if aging_fc:
             g["aging_fc"] = aging_fc[key]["all"]
             g["top_p0_aging"] = {p: aging_fc[key]["prov"].get(p, [0] * 5) for p, _ in (g["top_p0"] or [])}
+            g["total_aging_fc"] = aging_fc[key]["tall"]   # [>30d, <30d, <7d, <3d, <1d, within SLA] @next 01:15
+            g["top_total_aging"] = {p: aging_fc[key]["tprov"].get(p, [0] * 6) for p, _ in (g["top_total"] or [])}
         groups.append(g)
 
     return {
@@ -2764,6 +2780,9 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         "overall_top_p0": overall_top_p0,          # sum of the 4 groups, per province (matches how the big cards are defined)
         "overall_top_total": overall_top_total,
         "overall_aging_fc": overall_aging_fc,     # additive: forecast aging @next 01:15 summed over the 4 groups
+        "overall_total_aging_fc": overall_total_aging_fc,
+        "overall_top_total_aging": ({p: (overall_tprov_aging_fc or {}).get(p, [0] * 6) for p, _ in overall_top_total}
+                                    if overall_top_total and overall_tprov_aging_fc is not None else None),
         "overall_top_p0_aging": ({p: (overall_prov_aging_fc or {}).get(p, [0] * 5) for p, _ in overall_top_p0}
                                  if overall_top_p0 and overall_prov_aging_fc is not None else None),
         "site_type_mb": site_type_mb,  # additive: {"types", "total", "provinces"} for the 7.MB card's Site Type button, or None
