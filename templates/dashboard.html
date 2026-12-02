@@ -8889,7 +8889,13 @@ function renderPivot(ft) {
     const maxPlanDate = expMaxPlanDateStr();
     const canEdit = CAN_EDIT_FROM_EXCLUSIVE_VIEWS;
     const showCategory = detailBlock.bookmark === 'NSA3-4';
+    // Freeze TICKETID … DISTRICT so the rest of the row can be scrolled sideways (explicit request)
+    const SW = [165, 72, 260].concat(showCategory ? [150] : [], [120, 130]);
+    const SL = SW.map((w, i) => SW.slice(0, i).reduce((a, b) => a + b, 0));
+    const stk = (i, head) => `position:sticky; left:${SL[i]}px;${head ? ' top:0;' : ''} width:${SW[i]}px; min-width:${SW[i]}px; max-width:${SW[i]}px; box-sizing:border-box; z-index:${head ? 4 : 1}; background:${head ? 'var(--bg3)' : 'var(--bg2)'};${i === SW.length - 1 ? ' box-shadow:4px 0 6px -3px rgba(15,23,42,.18);' : ''}`;
+    let si = 0; const nx = () => si++;
     const rows = detailBlock.tickets.map(t => {
+      si = 0;
       const agColor = agingColors[t.Aging_Flag_Group] || '';
       const planDate = t.plan_closed_date || '';
       const isBackdated = planDate && planDate < today;
@@ -8919,12 +8925,12 @@ function renderPivot(ft) {
       const matelineColor = isBackDateMateline ? '#B23A3A' : (t.status_mateline === 'Wait Action' ? 'var(--text3)' : 'var(--text2)');
       return `
       <tr style="border-top:1px solid var(--border);" data-ticket-id="${tid}" data-image-link="${escapeHtml(t.image_link || '')}">
-        <td style="padding:6px 8px; font-weight:600; white-space:nowrap;">${tid}</td>
-        <td style="padding:6px 8px;">${priorityBadge(t.priority)}</td>
-        <td style="padding:6px 8px; max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(t.SUBJECT)}">${escapeHtml(t.SUBJECT)}</td>
-        ${categoryCell}
-        <td style="padding:6px 8px; white-space:nowrap;">${window.siteTypeHtml ? window.siteTypeHtml(t) : ''}</td>
-        <td style="padding:6px 8px; white-space:nowrap;">${escapeHtml(t.DISTRICT)}</td>
+        <td style="padding:6px 8px; font-weight:600; white-space:nowrap; ${stk(nx())}">${tid}</td>
+        <td style="padding:6px 8px; ${stk(nx())}">${priorityBadge(t.priority)}</td>
+        <td style="padding:6px 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; ${stk(nx())}" title="${escapeHtml(t.SUBJECT)}">${escapeHtml(t.SUBJECT)}</td>
+        ${showCategory ? `<td style="padding:6px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--text2); ${stk(nx())}">${escapeHtml(t.subject_category)}</td>` : ''}
+        <td style="padding:6px 8px; white-space:nowrap; overflow:hidden; ${stk(nx())}">${window.siteTypeHtml ? window.siteTypeHtml(t) : ''}</td>
+        <td style="padding:6px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; ${stk(nx())}" title="${escapeHtml(t.DISTRICT)}">${escapeHtml(t.DISTRICT)}</td>
         <td style="padding:6px 8px; white-space:nowrap; background:${agColor}55; font-weight:600;">${escapeHtml(t.Aging_Flag_Group)}</td>
         <td style="padding:6px 8px; text-align:right; white-space:nowrap;">${(t.over_sla_day || 0).toFixed(1)} วัน</td>
         <td style="padding:6px 8px; white-space:nowrap; color:${matelineColor}; ${isBackDateMateline ? 'font-weight:700;' : ''}" title="สถานะ WO ในชีต: ${escapeHtml(t.mateline_wo_status) || '-'}">${escapeHtml(t.status_mateline)}</td>
@@ -8935,13 +8941,14 @@ function renderPivot(ft) {
       <div style="overflow:auto; max-height:420px; border:1px solid var(--border); border-radius:var(--r); margin-top:8px;">
         <table style="border-collapse:collapse; font-size:12px; width:100%;">
           <thead>
-            <tr style="background:var(--bg3); position:sticky; top:0;">
-              <th style="padding:6px 8px; text-align:left;">TICKETID</th>
-              <th style="padding:6px 8px; text-align:left;">Priority</th>
-              <th style="padding:6px 8px; text-align:left;">SUBJECT</th>
-              ${showCategory ? '<th style="padding:6px 8px; text-align:left;">Category (Auto)</th>' : ''}
-              <th style="padding:6px 8px; text-align:left;">Site Type</th>
-              <th style="padding:6px 8px; text-align:left;">DISTRICT</th>
+            <tr style="background:var(--bg3); position:sticky; top:0; z-index:3;">
+              ${(() => { si = 0; return ''; })()}
+              <th style="padding:6px 8px; text-align:left; ${stk(nx(), 1)}">TICKETID</th>
+              <th style="padding:6px 8px; text-align:left; ${stk(nx(), 1)}">Priority</th>
+              <th style="padding:6px 8px; text-align:left; ${stk(nx(), 1)}">SUBJECT</th>
+              ${showCategory ? `<th style="padding:6px 8px; text-align:left; ${stk(nx(), 1)}">Category (Auto)</th>` : ''}
+              <th style="padding:6px 8px; text-align:left; ${stk(nx(), 1)}">Site Type</th>
+              <th style="padding:6px 8px; text-align:left; ${stk(nx(), 1)}">DISTRICT</th>
               <th style="padding:6px 8px; text-align:left;">Aging_Flag_Group</th>
               <th style="padding:6px 8px; text-align:right;">Over SLA</th>
               <th style="padding:6px 8px; text-align:left;">Status</th>
@@ -9501,7 +9508,7 @@ function renderPivot(ft) {
         : '';
 
       const detailHtml = filteredTickets.length
-        ? `<div style="padding-top:14px; border-top:1px dashed var(--border2); margin-top:${sideBySide ? '0' : '14px'};">${chipBar}${categoryAgingHtml}${renderDetailTable({ tickets: filteredTickets, total: filteredTickets.length, bookmark: block.bookmark }, data.aging_colors, data.group_problem_options, data.action_team_options)}</div>`
+        ? `<div style="padding-top:14px; border-top:1px dashed var(--border2); margin-top:14px;">${chipBar}${categoryAgingHtml}${renderDetailTable({ tickets: filteredTickets, total: filteredTickets.length, bookmark: block.bookmark }, data.aging_colors, data.group_problem_options, data.action_team_options)}</div>`
         : `<div style="padding:10px; color:var(--text3); font-size:12px;">${chipBar}${isFiltered ? 'ไม่มี ticket ตรงกับตัวกรองที่เลือก' : 'ไม่มี ticket P0 ใน Bookmark นี้'}</div>`;
 
       return `
@@ -9519,9 +9526,7 @@ function renderPivot(ft) {
             </div>
           </div>
           <div id="${sectionId}" style="padding:10px 14px;">
-            ${block.bookmark === '4.FBB with SA1-4' ? renderOnlineRemainingHoursHtml(data.online_remaining_hours_by_province || [], block.bookmark, f) : ''}
             ${renderSummaryTable(matrixBlock, data.aging_order, data.over_aging_keys, data.aging_colors, 'province', 'Province', block.bookmark, 'filterP0MatrixCell')}
-            ${sideBySide}
             ${detailHtml}
           </div>
         </div>`;
