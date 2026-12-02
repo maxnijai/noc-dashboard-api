@@ -1097,6 +1097,10 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
       .p0ag-t { min-width:30px; overflow:hidden; border-radius:7px; padding:4px 4px 3px; text-align:center; background:color-mix(in srgb, var(--k) 28%, var(--bg2)); border:1px solid color-mix(in srgb, var(--k) 70%, transparent); cursor:default; }
       .p0ag-t b { display:block; font-size:15px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; color:var(--text); }
       .p0ag-t.hot b { color:#8B2E2E; }
+      .p0ag-t.sla b { color:#2f6b2f; }
+      .p0ag-t.sm { min-width:26px; padding:3px 3px 2px; }
+      .p0ag-t.sm b { font-size:13.5px; }
+      .p0ag-t.sm span { font-size:8.5px; }
       .p0ag-t span { display:block; font-size:9px; color:var(--text2); white-space:nowrap; overflow:hidden; }
       .p0ag-bar { display:flex; height:14px; border-radius:4px; overflow:hidden; min-width:max-content; }
       .p0ag-bar i { display:flex; align-items:center; justify-content:center; height:100%; min-width:13px; font-style:normal; font-size:9.5px; font-weight:800; line-height:1; color:#3a2a1a; font-variant-numeric:tabular-nums; }
@@ -4065,17 +4069,17 @@ function p2Body(){
 // ===== P0 SITE TYPE PANEL (end) =====
 function p0T5Esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // Forecast aging @next 01:15 (explicit request): tiles beside the big number + stacked bar per Top-5 province.
-const P0AG_LBL = ['>30d', '<30d', '<7d', '<3d', '<1d'];
-const P0AG_FULL = ['เกิน SLA > 30 วัน', 'เกิน SLA < 30 วัน', 'เกิน SLA < 7 วัน', 'เกิน SLA < 3 วัน', 'เกิน SLA < 1 วัน'];
-const P0AG_COL = ['#8B2E2E', '#F2A6A6', '#F7C99E', '#F5E6A3', '#BFE3BF'];
-function p0AgTilesHtml(arr, total) {
+const P0AG_LBL = ['>30d', '<30d', '<7d', '<3d', '<1d', 'SLA'];
+const P0AG_FULL = ['เกิน SLA > 30 วัน', 'เกิน SLA < 30 วัน', 'เกิน SLA < 7 วัน', 'เกิน SLA < 3 วัน', 'เกิน SLA < 1 วัน', 'ยังอยู่ใน SLA'];
+const P0AG_COL = ['#8B2E2E', '#F2A6A6', '#F7C99E', '#F5E6A3', '#BFE3BF', '#6FAE6F'];
+function p0AgTilesHtml(arr, total, small) {
   if (!arr || !arr.some(v => v > 0)) return '';
-  const tiles = arr.map((v, i) => v > 0 ? `<div class="p0ag-t${i < 2 ? ' hot' : ''}" style="--k:${P0AG_COL[i]}" title="Forecast @01:15 · ${P0AG_FULL[i]}: ${v} ใบ${total ? ' (' + Math.round(v / total * 100) + '%)' : ''}"><b>${v}</b><span>${P0AG_LBL[i]}</span></div>` : '').join('');
-  return `<div class="p0ag-tiles" style="grid-template-columns:repeat(${arr.filter(v => v > 0).length},minmax(30px,auto))">${tiles}</div>`;
+  const tiles = arr.map((v, i) => v > 0 ? `<div class="p0ag-t${i < 2 ? ' hot' : ''}${i === 5 ? ' sla' : ''}${small ? ' sm' : ''}" style="--k:${P0AG_COL[i]}" title="Forecast @01:15 · ${P0AG_FULL[i]}: ${v} ใบ${total ? ' (' + Math.round(v / total * 100) + '%)' : ''}"><b>${v}</b><span>${P0AG_LBL[i]}</span></div>` : '').join('');
+  return `<div class="p0ag-tiles" style="grid-template-columns:repeat(${arr.filter(v => v > 0).length},minmax(${small ? 26 : 30}px,auto))${small ? ';gap:2px' : ''}">${tiles}</div>`;
 }
 function p0AgBarHtml(arr, n, max) {
   const w = Math.round(n / max * 100);
-  const seg = arr.map((v, i) => v > 0 ? `<i class="${i === 0 ? 'dk' : ''}" style="flex:${v};background:${P0AG_COL[i]}">${v}</i>` : '').join('');
+  const seg = arr.map((v, i) => v > 0 ? `<i class="${i === 0 || i === 5 ? 'dk' : ''}" style="flex:${v};background:${P0AG_COL[i]}">${v}</i>` : '').join('');
   const rest = n - arr.reduce((a, b) => a + b, 0);
   return `<span class="p0ag-bar" style="width:${w}%">${seg}${rest > 0 ? `<i style="flex:${rest};background:var(--border2)">${rest}</i>` : ''}</span>`;
 }
@@ -4433,12 +4437,12 @@ function renderTotalPendingRow(prefix, data) {
   kpiEl.innerHTML = `
     <div class="p0eq-card" style="height:100%; border-left:3px solid ${TP_NAVY}; padding:12px 14px;">
       <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap;">📦 Total Pending</div>
-      <div class="p0dd-click" data-dd-row="total" data-dd-g="ALL" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ทั้งหมด" style="font-size:32px; font-weight:800; line-height:1; color:${TP_NAVY}; display:inline-block; padding:0 4px; margin-left:-4px;">${totalNow}</div>
+      <div class="p0ag-numrow" style="align-items:center"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="total" data-dd-g="ALL" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ทั้งหมด" style="font-size:32px; font-weight:800; line-height:1; color:${TP_NAVY}; display:inline-block; padding:0 4px; margin-left:-4px;">${totalNow}</div></div>${p0AgTilesHtml(data.overall_total_aging_fc, totalNow, true)}</div>
       <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
         <span style="white-space:nowrap;">@01:15: <b>${totalSnap}</b></span>
         <span style="white-space:nowrap;">${tpDiffHtml(totalNow - totalSnap)}</span>
       </div>
-      ${p0Top5Html(data.overall_top_total, totalNow, TP_NAVY, 'total', '')}
+      ${p0Top5Html(data.overall_top_total, totalNow, TP_NAVY, 'total', '', data.overall_top_total_aging)}
       <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border2);">
         <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; gap:6px;">
           <span style="font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; white-space:nowrap;">Trend รวมทุกกลุ่ม @01:15 (15 วัน)</span>
@@ -4455,12 +4459,12 @@ function renderTotalPendingRow(prefix, data) {
       <div class="p0eq-card" style="flex:1; min-width:190px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid ${accent}; border-radius:var(--r); padding:12px 14px; position:relative;">
         ${({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] ? '<button type="button" class="fp-an-btn fp-an-card" data-an-bm="' + ({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] + '">🔍 Analysis</button>' : ''}
         <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${g.label}</div>
-        <div class="p0dd-click" data-dd-row="total" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_total}</div>
+        <div class="p0ag-numrow" style="align-items:center"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="total" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_total}</div></div>${p0AgTilesHtml(g.total_aging_fc, g.current_total, true)}</div>
         <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="white-space:nowrap;">@01:15: <b>${g.snapshot_total}</b></span>
           ${tpDiffHtml(g.total_diff)}
         </div>
-        ${p0Top5Html(g.top_total, g.current_total, accent, 'total', g.key)}
+        ${p0Top5Html(g.top_total, g.current_total, accent, 'total', g.key, g.top_total_aging)}
         <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border2);">
           <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; gap:6px;">
             <span style="font-size:10px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; white-space:nowrap;">Trend @01:15 (15 วัน)</span>
