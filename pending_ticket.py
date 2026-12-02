@@ -2302,6 +2302,53 @@ def _province_breakdown_by_group(rows, reference_dt):
     return p0, total
 
 
+def _fc_aging_idx(target_finish_str, reference_dt):
+    """Aging bucket as it will stand at reference_dt (the next 01:15), same buckets as Aging_Flag_Group:
+    0 = >30 days, 1 = <30, 2 = <7, 3 = <3, 4 = <1 day over SLA; None = still within SLA / no date."""
+    tf = _parse_dt(target_finish_str)
+    if tf is None:
+        return None
+    d = (reference_dt - tf).total_seconds() / 86400
+    if d > 30:
+        return 0
+    if d > 7:
+        return 1
+    if d > 3:
+        return 2
+    if d > 1:
+        return 3
+    if d > 0:
+        return 4
+    return None
+
+
+def _p0_aging_forecast_by_group(rows, reference_dt):
+    """Per group: forecast aging split of the P0 card tickets at the next 01:15 (explicit request).
+    Same scope / CORP filter / group matching / FBB P0+P1 rule as _count_p0_by_group, so every
+    group's 5 numbers add up to its card number. Returns {key: {"all": [5 ints], "prov": {prov: [5 ints]}}}."""
+    from ticket_views import row_matches_view
+    apply_tog = _rows_have_owner_group(rows)
+    out = {k: {"all": [0] * 5, "prov": {}} for k in P0_COMPARISON_GROUPS}
+    for r in rows:
+        if str(r.get("Region", "")).strip() not in PENDING_TICKET_REGIONS:
+            continue
+        if str(r.get("SEVERITY", "")).strip() not in ALLOWED_SEVERITIES:
+            continue
+        if not _owner_group_ok(r, apply_tog):
+            continue
+        priority = _classify_priority_at(r.get("TARGETFINISH"), reference_dt)
+        idx = _fc_aging_idx(r.get("TARGETFINISH"), reference_dt)
+        if idx is None:
+            continue
+        prov = (_extract_region_province(r.get("TRUEOWNERGROUP"))[1] if apply_tog else None) or "(ไม่ระบุ)"
+        for key in P0_COMPARISON_GROUPS:
+            if not row_matches_view(r, key) or priority not in _p0_allowed(key):
+                continue
+            out[key]["all"][idx] += 1
+            out[key]["prov"].setdefault(prov, [0] * 5)[idx] += 1
+    return out
+
+
 def _top_n_provinces(counts, n=5):
     """[[province_code, count], ...] highest first, ties broken by code so
     the order is stable between refreshes."""
@@ -2656,6 +2703,24 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         log.exception("build_p0_snapshot_comparison: Top 5 provinces failed - cards render without them")
         top_p0_by_group = top_total_by_group = overall_top_p0 = overall_top_total = None
 
+    aging_fc = None
+    overall_aging_fc = overall_prov_aging_fc = None
+    try:
+        aging_fc = _p0_aging_forecast_by_group(live_rows, current_reference_dt)
+        for key in P0_COMPARISON_GROUPS:
+            if sum(aging_fc[key]["all"]) != current_counts[key]:
+                log.warning("P0 aging forecast: group %s sums to %s, card says %s", key, sum(aging_fc[key]["all"]), current_counts[key])
+        overall_aging_fc = [sum(aging_fc[k]["all"][i] for k in P0_COMPARISON_GROUPS) for i in range(5)]
+        overall_prov_aging_fc = {}
+        for k in P0_COMPARISON_GROUPS:
+            for prov, arr in aging_fc[k]["prov"].items():
+                acc = overall_prov_aging_fc.setdefault(prov, [0] * 5)
+                for i in range(5):
+                    acc[i] += arr[i]
+    except Exception:
+        log.exception("build_p0_snapshot_comparison: aging forecast failed - cards render without it")
+        aging_fc = overall_aging_fc = overall_prov_aging_fc = None
+
     site_type_mb = None
     try:
         site_type_mb = _site_type_breakdown_mb(live_rows, current_reference_dt, gs_client)
@@ -2683,6 +2748,10 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         g["total_diff"] = (ct - st) if (st is not None and ct is not None) else None
         g["top_p0"] = top_p0_by_group.get(key) if top_p0_by_group else None
         g["top_total"] = top_total_by_group.get(key) if top_total_by_group else None
+        # Forecast aging @next 01:15 (additive): [>30d, <30d, <7d, <3d, <1d] + the same split per Top-5 province
+        if aging_fc:
+            g["aging_fc"] = aging_fc[key]["all"]
+            g["top_p0_aging"] = {p: aging_fc[key]["prov"].get(p, [0] * 5) for p, _ in (g["top_p0"] or [])}
         groups.append(g)
 
     return {
@@ -2694,6 +2763,9 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         "groups": groups,
         "overall_top_p0": overall_top_p0,          # sum of the 4 groups, per province (matches how the big cards are defined)
         "overall_top_total": overall_top_total,
+        "overall_aging_fc": overall_aging_fc,     # additive: forecast aging @next 01:15 summed over the 4 groups
+        "overall_top_p0_aging": ({p: (overall_prov_aging_fc or {}).get(p, [0] * 5) for p, _ in overall_top_p0}
+                                 if overall_top_p0 and overall_prov_aging_fc is not None else None),
         "site_type_mb": site_type_mb,  # additive: {"types", "total", "provinces"} for the 7.MB card's Site Type button, or None
     }
 
