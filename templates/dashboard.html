@@ -1098,6 +1098,8 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
       .p0ag-t b { display:block; font-size:15px; font-weight:800; line-height:1.05; font-variant-numeric:tabular-nums; color:var(--text); }
       .p0ag-t.hot b { color:#8B2E2E; }
       .p0ag-t.sla b { color:#2f6b2f; }
+      .p0ag-t .p0ag-na { display:block; margin-top:2px; font-size:9.5px; font-weight:800; color:#c62828; background:#fde2e1; border-radius:3px; line-height:1.4; }
+      .p0ag-t .p0ag-na.z { color:var(--text3); background:transparent; font-weight:600; opacity:.6; }
       .p0ag-t.sm { min-width:26px; padding:3px 3px 2px; }
       .p0ag-t.sm b { font-size:13.5px; }
       .p0ag-t.sm span { font-size:8.5px; }
@@ -3216,12 +3218,12 @@ async function loadP0SnapshotComparison(prefix) {
         ${g.key === 'FBB' ? '<button type="button" class="p0-stbtn" style="color:#d97706" onclick="mbfpOpen(\'FBB\')" title="Online SA1-4: Ticket ที่จะเข้ากลุ่ม 1) >30 / 2) <30 / 3) <7 / 4) <3 days ตอน Snapshot 01:15 รอบถัดไป">Flag Priority ▸</button>' : ''}
         ${g.key === 'NSA34' ? '<button type="button" class="p0-stbtn" style="color:#d97706" onclick="p0OpenForecast()" title="NSA3/4 Flag Priority: P0 ปัจจุบัน vs @01:15 + Trend รายจังหวัด + รายใบ (แก้ Detail / Plan ได้)">Flag Priority ▸</button>' : ''}
         ${({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] ? '<button type="button" class="fp-an-btn fp-an-card ' + ((g.key === 'MB' || g.key === 'NSA34' || g.key === 'FBB') ? 'low' : '') + '" data-an-bm="' + ({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] + '" data-an-pr="P0">🔍 Analysis</button>' : ''}
-        <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${g.label}</div>
-        <div class="p0ag-numrow"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="p0" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_p0}</div>
+        <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${(window.P0_CARD_NAME || {})[g.key] || g.label}</div>
+        <div class="p0ag-numrow" style="margin-top:${g.aging_fc_wait ? 24 : 0}px"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="p0" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_p0}</div>
         <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="white-space:nowrap;">@01:15: <b>${g.snapshot_p0}</b></span>
           <span style="color:${diffColor}; font-weight:700; white-space:nowrap;">${diffArrow} ${diffLabel}</span>
-        </div></div>${p0AgTilesHtml(g.aging_fc, g.current_p0)}</div>
+        </div></div>${p0AgTilesHtml(g.aging_fc, g.current_p0, false, g.aging_fc_wait)}</div>
         ${p0Top5Html(g.top_p0, g.current_p0, accent, 'p0', g.key, g.top_p0_aging)}
         <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border2);">
           <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; gap:6px;">
@@ -4069,12 +4071,13 @@ function p2Body(){
 // ===== P0 SITE TYPE PANEL (end) =====
 function p0T5Esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // Forecast aging @next 01:15 (explicit request): tiles beside the big number + stacked bar per Top-5 province.
+window.P0_CARD_NAME = { MB: 'Mobile SA1-4', FBB: 'Online SA1-4', NW_NSA12: 'Online NSA1-2' };   // display names on the P0 / Total Pending cards
 const P0AG_LBL = ['>30d', '<30d', '<7d', '<3d', '<1d', 'SLA'];
 const P0AG_FULL = ['เกิน SLA > 30 วัน', 'เกิน SLA < 30 วัน', 'เกิน SLA < 7 วัน', 'เกิน SLA < 3 วัน', 'เกิน SLA < 1 วัน', 'ยังอยู่ใน SLA'];
 const P0AG_COL = ['#8B2E2E', '#F2A6A6', '#F7C99E', '#F5E6A3', '#BFE3BF', '#6FAE6F'];
-function p0AgTilesHtml(arr, total, small) {
+function p0AgTilesHtml(arr, total, small, wait) {
   if (!arr || !arr.some(v => v > 0)) return '';
-  const tiles = arr.map((v, i) => v > 0 ? `<div class="p0ag-t${i < 2 ? ' hot' : ''}${i === 5 ? ' sla' : ''}${small ? ' sm' : ''}" style="--k:${P0AG_COL[i]}" title="Forecast @01:15 · ${P0AG_FULL[i]}: ${v} ใบ${total ? ' (' + Math.round(v / total * 100) + '%)' : ''}"><b>${v}</b><span>${P0AG_LBL[i]}</span></div>` : '').join('');
+  const tiles = arr.map((v, i) => v > 0 ? `<div class="p0ag-t${i < 2 ? ' hot' : ''}${i === 5 ? ' sla' : ''}${small ? ' sm' : ''}" style="--k:${P0AG_COL[i]}" title="Forecast @01:15 · ${P0AG_FULL[i]}: ${v} ใบ${total ? ' (' + Math.round(v / total * 100) + '%)' : ''}"><b>${v}</b><span>${P0AG_LBL[i]}</span>${wait ? `<span class="p0ag-na${wait[i] ? '' : ' z'}" title="ยังไม่มี Action วันนี้ (Mateline): ${wait[i]} ใบ">❌${wait[i]}</span>` : ''}</div>` : '').join('');
   return `<div class="p0ag-tiles" style="grid-template-columns:repeat(${arr.filter(v => v > 0).length},minmax(${small ? 26 : 30}px,auto))${small ? ';gap:2px' : ''}">${tiles}</div>`;
 }
 function p0AgBarHtml(arr, n, max) {
@@ -4458,7 +4461,7 @@ function renderTotalPendingRow(prefix, data) {
     return `
       <div class="p0eq-card" style="flex:1; min-width:190px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid ${accent}; border-radius:var(--r); padding:12px 14px; position:relative;">
         ${({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] ? '<button type="button" class="fp-an-btn fp-an-card" data-an-bm="' + ({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] + '">🔍 Analysis</button>' : ''}
-        <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${g.label}</div>
+        <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${(window.P0_CARD_NAME || {})[g.key] || g.label}</div>
         <div class="p0ag-numrow" style="align-items:center"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="total" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_total}</div></div>${p0AgTilesHtml(g.total_aging_fc, g.current_total, true)}</div>
         <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="white-space:nowrap;">@01:15: <b>${g.snapshot_total}</b></span>
@@ -4571,21 +4574,21 @@ function nocMinFillP0(data) {
 window.nocCardsImage = function (cmp, tr, stamp, which) {
   const groups = (cmp && cmp.groups) || [];
   if (!groups.length) return null;
-  const NM = { MB: '7.MB WITH SA1-4', FBB: '4.FBB WITH SA1-4', NW_NSA12: 'NSA1-2', NSA34: 'NSA3 / NSA4' };
+  const NM = { MB: 'MOBILE SA1-4', FBB: 'ONLINE SA1-4', NW_NSA12: 'ONLINE NSA1-2', NSA34: 'NSA3 / NSA4' };
   const AC = ['#2563eb', '#7c3aed', '#b45309', '#0891b2'];
   const lastSeries = arr => { arr = arr || []; const i = arr.findIndex(v => v != null); return i < 0 ? [] : arr.slice(i).map(v => v == null ? null : v); };
-  const mk = (row, curK, snapK, topK, serK, agK, topAgK) => groups.filter(g => g[curK] != null).map((g, i) => ({
+  const mk = (row, curK, snapK, topK, serK, agK, topAgK, waitK) => groups.filter(g => g[curK] != null).map((g, i) => ({
     name: NM[g.key] || g.label || g.key, c: AC[i % AC.length], cur: g[curK], snap: g[snapK],
-    ag: g[agK] || null,
+    ag: g[agK] || null, wait: waitK ? (g[waitK] || null) : null,
     top: (g[topK] || []).map(a => [String(a[0]).startsWith('(') ? a[0] : (typeof provinceEnLabel === 'function' ? provinceEnLabel(a[0]) : a[0]), a[1], (g[topAgK] || {})[a[0]] || null]),
     tr: lastSeries(tr && tr[serK] && tr[serK][g.key]), low: nocMinRec(tr, row, g.key)
   }));
-  const secs = [{ k: 'p0', t: 'P0 · Priority 0', col: '#b23a3a', L: mk('p0', 'current_p0', 'snapshot_p0', 'top_p0', 'series', 'aging_fc', 'top_p0_aging') },
+  const secs = [{ k: 'p0', t: 'P0 · Priority 0', col: '#b23a3a', L: mk('p0', 'current_p0', 'snapshot_p0', 'top_p0', 'series', 'aging_fc', 'top_p0_aging', 'aging_fc_wait') },
                 { k: 'total', t: 'Total Pending', col: '#27466f', L: mk('pending', 'current_total', 'snapshot_total', 'top_total', 'series_total', 'total_aging_fc', 'top_total_aging') }].filter(s => s.L.length && (!which || s.k === which));
   if (!secs.length) return null;
   const AGL = ['>30d', '<30d', '<7d', '<3d', '<1d', 'SLA'], AGC = ['#8B2E2E', '#F2A6A6', '#F7C99E', '#F5E6A3', '#BFE3BF', '#6FAE6F'];
   const AGT = ['#ffffff', '#3a2a1a', '#3a2a1a', '#3a2a1a', '#3a2a1a', '#ffffff'], AGN = ['#8B2E2E', '#8B2E2E', '#1b2533', '#1b2533', '#1b2533', '#2f6b2f'];
-  const W = 1080, S = 2, F = '"IBM Plex Sans Thai","Sarabun","Segoe UI",Tahoma,sans-serif', PAD = 24, GAP = 16, CW = (W - PAD * 2 - GAP) / 2, CH = 322;
+  const W = 1080, S = 2, F = '"IBM Plex Sans Thai","Sarabun","Segoe UI",Tahoma,sans-serif', PAD = 24, GAP = 16, CW = (W - PAD * 2 - GAP) / 2, CH = secs.some(sc => sc.L.some(o => o.wait)) ? 336 : 322;
   const secH = n => 56 + Math.ceil(n / 2) * (CH + GAP);
   const H = 96 + secs.reduce((s, x) => s + secH(x.L.length), 0) + 20;
   const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; const x = cv.getContext('2d'); x.scale(S, S);
@@ -4615,12 +4618,18 @@ window.nocCardsImage = function (cmp, tr, stamp, which) {
       const ix = o.ag.map((v, i) => v > 0 ? i : -1).filter(i => i >= 0), tw = ix.length > 5 ? 40 : 44, tg = 4;
       let tx0 = R - ix.length * tw - (ix.length - 1) * tg;
       ix.forEach(i => {
-        rr(tx0, Y + 42, tw, 38, 7); x.fillStyle = AGC[i] + '55'; x.fill(); x.strokeStyle = AGC[i]; x.lineWidth = 1; x.stroke();
-        t(String(o.ag[i]), tx0 + tw / 2, Y + 63, '800 16px', AGN[i], 'center'); t(AGL[i], tx0 + tw / 2, Y + 75, '600 9.5px', '#52657a', 'center');
+        const th = o.wait ? 52 : 38;
+        rr(tx0, Y + 40, tw, th, 7); x.fillStyle = AGC[i] + '55'; x.fill(); x.strokeStyle = AGC[i]; x.lineWidth = 1; x.stroke();
+        t(String(o.ag[i]), tx0 + tw / 2, Y + 61, '800 16px', AGN[i], 'center'); t(AGL[i], tx0 + tw / 2, Y + 73, '600 9.5px', '#52657a', 'center');
+        if (o.wait) {
+          const wv = o.wait[i] || 0;
+          if (wv) { rr(tx0 + 3, Y + 77, tw - 6, 12, 3); x.fillStyle = '#fde2e1'; x.fill(); }
+          t('❌' + wv, tx0 + tw / 2, Y + 87, '800 10px', wv ? '#c62828' : '#9aa4b2', 'center');
+        }
         tx0 += tw + tg;
       });
     }
-    const ty = Y + 98, top = o.top.slice(0, 5);
+    const ty = Y + (o.wait ? 112 : 98), top = o.top.slice(0, 5);
     if (top.length && o.cur) {
       const sum = top.reduce((s, p) => s + p[1], 0), mx = Math.max(1, ...top.map(p => p[1]));
       t('TOP 5 จังหวัด', L, ty, '600 11px', '#6b7788'); t(Math.round(sum / o.cur * 100) + '% ของทั้งหมด', R, ty, '11px', '#6b7788', 'right');
@@ -9239,7 +9248,7 @@ function renderPivot(ft) {
     const top5El = document.getElementById('p0-total-top5');
     if (top5El && window.p0BigTop5Html) top5El.innerHTML = window.p0BigTop5Html(data);
     const agEl = document.getElementById('p0-total-agtiles');
-    if (agEl && data) agEl.innerHTML = p0AgTilesHtml(data.overall_aging_fc, data.groups.reduce((s, g) => s + (g.current_p0 || 0), 0));
+    if (agEl && data) agEl.innerHTML = p0AgTilesHtml(data.overall_aging_fc, data.groups.reduce((s, g) => s + (g.current_p0 || 0), 0), false, data.overall_aging_fc_wait);
   };
 
   const REMAINING_HOURS_BUCKET_COLS = [
@@ -9321,10 +9330,10 @@ function renderPivot(ft) {
     const totalCard = `
       <div class="p0eq-card" style="height:100%; border-left:3px solid #B23A3A; padding:12px 14px;">
         <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap;">🔴 Total P0</div>
-        <div class="p0ag-numrow"><div class="p0ag-left">
+        <div class="p0ag-numrow" style="margin-top:${cachedSnapshotData && cachedSnapshotData.overall_aging_fc_wait ? 24 : 0}px"><div class="p0ag-left">
         <div class="p0dd-click" data-dd-row="p0" data-dd-g="ALL" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ทั้งหมด" style="font-size:32px; font-weight:800; line-height:1; color:${totalP0 > 0 ? '#B23A3A' : 'var(--text3)'}; display:inline-block; padding:0 4px; margin-left:-4px;">${totalP0}</div>
         <div id="p0-total-p0-compare">${renderTotalP0CompareInner(cachedSnapshotData)}</div>
-        </div><div id="p0-total-agtiles" style="display:contents">${cachedSnapshotData ? p0AgTilesHtml(cachedSnapshotData.overall_aging_fc, totalP0) : ''}</div></div>
+        </div><div id="p0-total-agtiles" style="display:contents">${cachedSnapshotData ? p0AgTilesHtml(cachedSnapshotData.overall_aging_fc, totalP0, false, cachedSnapshotData.overall_aging_fc_wait) : ''}</div></div>
         <div id="p0-total-top5">${window.p0BigTop5Html ? window.p0BigTop5Html(cachedSnapshotData) : ''}</div>
         <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border2);">
           <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; gap:6px;">
