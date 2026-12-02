@@ -1091,6 +1091,29 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
       .p0eq-grid .p0eq-card > div:last-child { margin-top: auto !important; }
       @media (max-width: 1100px) { .p0eq-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
       @media (max-width: 700px) { .p0eq-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+      /* ---- Phone portrait (explicit request): one full-width card per row; desktop/tablet unchanged ---- */
+      @media (max-width: 640px) {
+        .p0eq-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px; }
+        .p0eq-grid .p0eq-card { border-left-width: 4px !important; border-radius: 10px; padding: 12px !important; }
+        .p0eq-grid .p0eq-card .p0-top5 { min-height: 0; }
+        .p0eq-grid .p0eq-card .p0card-lbl { font-size: 12px !important; font-weight: 700; color: var(--text2) !important; padding-right: 150px; min-height: 22px; display: flex; align-items: center; }
+        .p0eq-grid .p0eq-card .p0-stbtn, .p0eq-grid .p0eq-card .fp-an-card { font-size: 11.5px; padding: 4px 11px; top: 10px; right: 10px; }
+        .p0eq-grid .p0eq-card .p0ag-numrow { flex-wrap: nowrap; align-items: center; margin-top: 2px !important; }
+        .p0eq-grid .p0eq-card .p0dd-click[style*="font-size:32px"] { font-size: 38px !important; }
+        .p0eq-grid .p0eq-card .p0ag-tiles { gap: 4px; }
+        .p0eq-grid .p0eq-card .p0ag-t { min-width: 40px; padding: 5px 4px 3px; border-radius: 8px; }
+        .p0eq-grid .p0eq-card .p0ag-t b { font-size: 16px; }
+        .p0eq-grid .p0eq-card .p0ag-t span { font-size: 9.5px; }
+        .p0eq-grid .p0eq-card .p0ag-t.sm { min-width: 32px; padding: 4px 3px 2px; }
+        .p0eq-grid .p0eq-card .p0ag-t.sm b { font-size: 14px; }
+        .p0eq-grid .p0eq-card .p0-t5r { font-size: 12.5px; padding: 3px; }
+        .p0eq-grid .p0eq-card .p0-t5r.p0ag-row5 { grid-template-columns: 14px 104px minmax(0, 1fr) 28px; }
+        .p0eq-grid .p0eq-card .p0ag-bar { height: 15px; }
+        .p0eq-grid .p0eq-card .p0ag-bar i { font-size: 10px; min-width: 15px; }
+        .p0eq-grid .p0eq-card div:has(> .nmr-lb) { flex-wrap: wrap; align-items: center !important; }
+        .p0eq-grid .p0eq-card .nmr-lb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; flex: 1 1 auto; min-width: 0; }
+        .p0eq-grid .p0eq-card div:has(> .nmr-lb) > span:last-child { margin-left: auto; font-size: 17px !important; }
+      }
       .p0ag-numrow { display:flex; align-items:flex-end; gap:6px 10px; flex-wrap:wrap; }
       .p0ag-numrow > .p0ag-left { flex:0 0 auto; }
       .p0ag-tiles { display:grid; gap:3px; margin-left:auto; flex:0 0 auto; justify-content:end; }
@@ -3217,7 +3240,7 @@ async function loadP0SnapshotComparison(prefix) {
       return `
       <div class="p0eq-card" style="flex:1; min-width:190px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid ${accent}; border-radius:var(--r); padding:12px 14px; position:relative;">
         ${g.key === 'NW_NSA12' ? '<button type="button" class="fp-an-btn fp-an-card" data-an-bm="3. All NW Incident NSA1-2" data-an-pr="P0">🔍 Analysis ▸</button>' : (window.P0HUB_TABS && window.P0HUB_TABS[g.key] ? '<button type="button" class="p0-stbtn p0hub-btn" onclick="p0HubOpen(\'' + g.key + '\')" title="Flag Priority · Analysis' + (g.key === 'MB' && data.site_type_mb ? ' · Site Type' : '') + ' (สลับเป็นแท็บด้านบนหน้าต่าง)">Flag Priority ▸<i>+' + (g.key === 'MB' && data.site_type_mb ? 2 : 1) + '</i></button>' : '')}
-        <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${(window.P0_CARD_NAME || {})[g.key] || g.label}</div>
+        <div class="p0card-lbl" style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${(window.P0_CARD_NAME || {})[g.key] || g.label}</div>
         <div class="p0ag-numrow" style="margin-top:${g.aging_fc_wait ? 6 : 0}px"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="p0" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_p0}</div>
         <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="white-space:nowrap;">@01:15: <b>${g.snapshot_p0}</b></span>
@@ -3385,7 +3408,7 @@ function p0agpRender() {
   else if (!rows.length) body = '<div class="p0agp-msg">ไม่มี Ticket</div>';
   else body = `<div class="p0agp-tw"><table><thead><tr><th>#</th><th>TICKETID</th><th>Mateline Status<br>(OWS GGS)</th><th style="text-align:right">Over SLA<br>(วัน)</th><th>SUBJECT</th><th>จังหวัด / อำเภอ</th><th>รายละเอียด</th><th>Plan Closed Date</th></tr></thead><tbody>${rows.map((t, i) => {
       const bk = t.plan && t.plan < today;
-      return `<tr><td class="n">${i + 1}</td><td class="tid">${p0agpEsc(t.id)}${P0AGP.g === 'ALL' ? `<div class="gtag">${p0agpEsc((window.P0_CARD_NAME || {})[t.g] || t.g)}</div>` : ''}</td><td><span class="ms" style="background:${P0AGP_MS[t.ms] || '#64748b'}">${p0agpEsc(t.ms)}</span></td><td class="ov">${t.over_now != null ? `<b style="color:${t.over_now >= 30 ? '#8B2E2E' : t.over_now >= 7 ? '#c62828' : t.over_now >= 0 ? '#b45309' : 'var(--text2)'}">${t.over_now >= 0 ? t.over_now.toFixed(1) + ' วัน' : 'ยังไม่เกิน'}</b>${t.over != null ? `<span>@01:15 → ${t.over.toFixed(1)}</span>` : ''}` : '–'}</td><td class="subj">${p0agpEsc(t.subj)}</td><td class="pv"><b>${p0agpEsc(t.prov)}</b><span>${p0agpEsc(t.dist)}</span></td><td class="det">${t.det ? p0agpEsc(t.det) : '<span class="emp">ยังไม่กรอก</span>'}</td><td>${t.plan ? `<span class="pd${bk ? ' bk' : ''}">${bk ? '⚠ ' : ''}${p0agpEsc(t.plan)}</span>` : '<span class="emp">ยังไม่มี Plan</span>'}</td></tr>`;
+      return `<tr><td class="n">${i + 1}</td><td class="tid">${p0agpEsc(t.id)}${P0AGP.g === 'ALL' ? `<div class="gtag">${p0agpEsc((window.P0_CARD_NAME || {})[t.g] || t.g)}</div>` : ''}</td><td><span class="ms" style="background:${P0AGP_MS[t.ms] || '#64748b'}">${p0agpEsc(t.ms)}</span></td><td class="ov">${t.over_now != null ? `<b style="color:${t.over_now >= 30 ? '#8B2E2E' : t.over_now >= 7 ? '#c62828' : t.over_now >= 0 ? '#b45309' : 'var(--text2)'}">${t.over_now >= 0 ? t.over_now.toFixed(1) + ' วัน' : 'ยังไม่เกิน'}</b>${t.over != null ? `<span>@01:15 → ${t.over.toFixed(1)}</span>` : ''}` : '–'}</td><td class="subj" data-lb="SUBJECT">${p0agpEsc(t.subj)}</td><td class="pv" data-lb="จังหวัด / อำเภอ"><b>${p0agpEsc(t.prov)}</b><span>${p0agpEsc(t.dist)}</span></td><td class="det" data-lb="รายละเอียด">${t.det ? p0agpEsc(t.det) : '<span class="emp">ยังไม่กรอก</span>'}</td><td class="pl" data-lb="Plan Closed Date">${t.plan ? `<span class="pd${bk ? ' bk' : ''}">${bk ? '⚠ ' : ''}${p0agpEsc(t.plan)}</span>` : '<span class="emp">ยังไม่มี Plan</span>'}</td></tr>`;
     }).join('')}</tbody></table></div>`;
   const foot = `<div class="p0agp-f">เรียง: ยังไม่มี Action ก่อน → เกิน SLA มากสุด · ⚠ แดง = Plan Closed Date เลยกำหนด${P0AGP.data && !P0AGP.data.error && !P0AGP.data.mateline_ok ? ' · ⚠ อ่านชีต OWS GGS ไม่ได้ สถานะจึงเป็น “ไม่พบ” ทั้งหมด' : ''}${P0AGP.data && P0AGP.data.generated_at ? ' · ข้อมูล ณ ' + p0agpEsc(P0AGP.data.generated_at.slice(11, 16)) : ''}</div>`;
   ov.innerHTML = `<div class="p0agp-md">${head}${body}${foot}</div>`;
@@ -3439,14 +3462,15 @@ document.addEventListener('click', e => {
     '.p0agp-seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden}.p0agp-seg button{border:0;background:var(--bg2);font:inherit;font-size:12px;padding:4px 12px;cursor:pointer;color:var(--text2)}' +
     '.p0agp-seg button.on{background:#c62828;color:#fff;font-weight:700}.p0agp-seg button.on.all{background:#1f6feb}' +
     '.p0agp-btn{border:1px solid var(--border);background:var(--bg3);border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--text)}.p0agp-x{border:0;background:transparent;font-size:18px;color:var(--text3);cursor:pointer}' +
-    '.p0agp-tw{overflow:auto;max-height:65vh}.p0agp-tw table{border-collapse:collapse;width:100%;min-width:980px;font-size:12.5px}' +
+    '.p0agp-tw{overflow:auto;max-height:65vh}.p0agp-tw table{border-collapse:collapse;width:100%;min-width:1180px;font-size:12.5px}' +
     '.p0agp-tw th{position:sticky;top:0;background:var(--bg3);color:var(--text2);font-size:11px;text-transform:uppercase;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;z-index:1}' +
     '.p0agp-tw td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}.p0agp-tw td.n{color:var(--text3);width:28px}' +
     '.p0agp-tw .tid{font-weight:700;white-space:nowrap}.p0agp-tw .gtag{font-size:10px;font-weight:600;color:var(--text3)}' +
     '.p0agp-tw .ms{display:inline-block;font-size:11px;font-weight:700;border-radius:4px;padding:2px 8px;white-space:nowrap;color:#fff}' +
     '.p0agp-tw td{white-space:normal}.p0agp-tw .subj{width:340px;min-width:260px;max-width:360px;word-break:break-all;overflow-wrap:anywhere}.p0agp-tw .pv b{display:block}.p0agp-tw .pv span{font-size:11px;color:var(--text3)}' +
-    '.p0agp-tw .det{max-width:300px;color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere}.p0agp-tw .pd{white-space:nowrap}.p0agp-tw .ov{text-align:right;white-space:nowrap}.p0agp-tw .ov b{display:block;font-size:13px}.p0agp-tw .ov span{font-size:10.5px;color:var(--text3)}' +
+    '.p0agp-tw .det{width:320px;min-width:280px;max-width:420px;color:var(--text2);white-space:pre-wrap;overflow-wrap:anywhere}.p0agp-tw .pv{min-width:120px}.p0agp-tw .pl{min-width:120px}.p0agp-tw .pd{white-space:nowrap}.p0agp-tw .ov{text-align:right;white-space:nowrap}.p0agp-tw .ov b{display:block;font-size:13px}.p0agp-tw .ov span{font-size:10.5px;color:var(--text3)}' +
     '.p0agp-tw .pd.bk{color:#b42318;font-weight:700;background:#fde2e1;border-radius:4px;padding:1px 6px}.p0agp-tw .emp{color:var(--text3);font-style:italic}' +
+    '@media (max-width:640px), (max-height:500px) and (pointer:coarse){ #p0agp-ov{padding:8px}.p0agp-md{border-radius:12px}.p0agp-h{padding:10px 12px;gap:8px}.p0agp-h h2{font-size:14px}.p0agp-tw{max-height:70vh}.p0agp-tw table,.p0agp-tw tbody{display:block;min-width:0;width:100%}.p0agp-tw thead{display:none}.p0agp-tw tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--border)}.p0agp-tw td{display:block;padding:0;border:0;width:auto!important;min-width:0!important;max-width:none!important}.p0agp-tw td.n{grid-column:1;grid-row:1;width:auto}.p0agp-tw td.tid{grid-column:2;grid-row:1;font-size:13px}.p0agp-tw td.ov{grid-column:3;grid-row:1 / span 2;align-self:start}.p0agp-tw td:nth-child(3){grid-column:2;grid-row:2}.p0agp-tw td.subj,.p0agp-tw td.pv,.p0agp-tw td.det,.p0agp-tw td.pl{grid-column:1 / -1;font-size:12.5px}.p0agp-tw td.subj{word-break:normal;overflow-wrap:anywhere;margin-top:2px}.p0agp-tw td.pv b,.p0agp-tw td.pv span{display:inline;margin-right:6px}.p0agp-tw td[data-lb]::before{content:attr(data-lb);display:block;font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.03em;margin-bottom:1px}.p0agp-tw td.det{background:var(--bg3);border-radius:6px;padding:6px 8px}}' +
     '.p0agp-msg{padding:28px;color:var(--text3);text-align:center}.p0agp-f{padding:8px 16px;color:var(--text3);font-size:11px;border-top:1px solid var(--border)}';
   document.head.appendChild(st);
 })();
@@ -4607,7 +4631,7 @@ function renderTotalPendingRow(prefix, data) {
     return `
       <div class="p0eq-card" style="flex:1; min-width:190px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid ${accent}; border-radius:var(--r); padding:12px 14px; position:relative;">
         ${({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] ? '<button type="button" class="fp-an-btn fp-an-card" data-an-bm="' + ({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] + '">🔍 Analysis</button>' : ''}
-        <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${(window.P0_CARD_NAME || {})[g.key] || g.label}</div>
+        <div class="p0card-lbl" style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${(window.P0_CARD_NAME || {})[g.key] || g.label}</div>
         <div class="p0ag-numrow" style="align-items:center"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="total" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_total}</div></div>${p0AgTilesHtml(g.total_aging_fc, g.current_total, true)}</div>
         <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="white-space:nowrap;">@01:15: <b>${g.snapshot_total}</b></span>
