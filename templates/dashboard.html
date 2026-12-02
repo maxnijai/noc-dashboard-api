@@ -4568,19 +4568,23 @@ function nocMinFillP0(data) {
 
 // Second image of the P0 LINE button: the P0 + Total Pending cards (2 x 2 per row), drawn from the same data as the
 // cards (cmp = /api/p0-snapshot-comparison, tr = /api/p0-daily-trend). Returns a canvas, or null when cmp has no groups.
-window.nocCardsImage = function (cmp, tr, stamp) {
+window.nocCardsImage = function (cmp, tr, stamp, which) {
   const groups = (cmp && cmp.groups) || [];
   if (!groups.length) return null;
   const NM = { MB: '7.MB WITH SA1-4', FBB: '4.FBB WITH SA1-4', NW_NSA12: 'NSA1-2', NSA34: 'NSA3 / NSA4' };
   const AC = ['#2563eb', '#7c3aed', '#b45309', '#0891b2'];
   const lastSeries = arr => { arr = arr || []; const i = arr.findIndex(v => v != null); return i < 0 ? [] : arr.slice(i).map(v => v == null ? null : v); };
-  const mk = (row, curK, snapK, topK, serK) => groups.filter(g => g[curK] != null).map((g, i) => ({
+  const mk = (row, curK, snapK, topK, serK, agK, topAgK) => groups.filter(g => g[curK] != null).map((g, i) => ({
     name: NM[g.key] || g.label || g.key, c: AC[i % AC.length], cur: g[curK], snap: g[snapK],
-    top: (g[topK] || []).map(a => [String(a[0]).startsWith('(') ? a[0] : (typeof provinceEnLabel === 'function' ? provinceEnLabel(a[0]) : a[0]), a[1]]),
+    ag: g[agK] || null,
+    top: (g[topK] || []).map(a => [String(a[0]).startsWith('(') ? a[0] : (typeof provinceEnLabel === 'function' ? provinceEnLabel(a[0]) : a[0]), a[1], (g[topAgK] || {})[a[0]] || null]),
     tr: lastSeries(tr && tr[serK] && tr[serK][g.key]), low: nocMinRec(tr, row, g.key)
   }));
-  const secs = [{ t: 'P0 · Priority 0', col: '#b23a3a', L: mk('p0', 'current_p0', 'snapshot_p0', 'top_p0', 'series') },
-                { t: 'Total Pending', col: '#27466f', L: mk('pending', 'current_total', 'snapshot_total', 'top_total', 'series_total') }].filter(s => s.L.length);
+  const secs = [{ k: 'p0', t: 'P0 · Priority 0', col: '#b23a3a', L: mk('p0', 'current_p0', 'snapshot_p0', 'top_p0', 'series', 'aging_fc', 'top_p0_aging') },
+                { k: 'total', t: 'Total Pending', col: '#27466f', L: mk('pending', 'current_total', 'snapshot_total', 'top_total', 'series_total', 'total_aging_fc', 'top_total_aging') }].filter(s => s.L.length && (!which || s.k === which));
+  if (!secs.length) return null;
+  const AGL = ['>30d', '<30d', '<7d', '<3d', '<1d', 'SLA'], AGC = ['#8B2E2E', '#F2A6A6', '#F7C99E', '#F5E6A3', '#BFE3BF', '#6FAE6F'];
+  const AGT = ['#ffffff', '#3a2a1a', '#3a2a1a', '#3a2a1a', '#3a2a1a', '#ffffff'], AGN = ['#8B2E2E', '#8B2E2E', '#1b2533', '#1b2533', '#1b2533', '#2f6b2f'];
   const W = 1080, S = 2, F = '"IBM Plex Sans Thai","Sarabun","Segoe UI",Tahoma,sans-serif', PAD = 24, GAP = 16, CW = (W - PAD * 2 - GAP) / 2, CH = 322;
   const secH = n => 56 + Math.ceil(n / 2) * (CH + GAP);
   const H = 96 + secs.reduce((s, x) => s + secH(x.L.length), 0) + 20;
@@ -4589,8 +4593,8 @@ window.nocCardsImage = function (cmp, tr, stamp) {
   const t = (s, X, Y, f, c, a) => { x.font = f + ' ' + F; x.fillStyle = c; x.textAlign = a || 'left'; x.textBaseline = 'alphabetic'; x.fillText(s, X, Y); };
   x.fillStyle = '#eef2f7'; x.fillRect(0, 0, W, H);
   const hg = x.createLinearGradient(0, 0, W, 0); hg.addColorStop(0, '#0f2a5c'); hg.addColorStop(1, '#1d4ed8'); x.fillStyle = hg; x.fillRect(0, 0, W, 80);
-  t('สรุป Pending & P0 · แยก Bookmark', PAD, 38, '700 24px', '#fff');
-  t('ข้อมูล ณ ' + stamp + ' · เทียบกับ @01:15 วันนี้ · TREND 15 วัน', PAD, 62, '13px', '#c7d7f5');
+  t(which === 'p0' ? 'สรุป P0 · Priority 0 · แยก Bookmark' : which === 'total' ? 'สรุป Total Pending · แยก Bookmark' : 'สรุป Pending & P0 · แยก Bookmark', PAD, 38, '700 24px', '#fff');
+  t('ข้อมูล ณ ' + stamp + ' · เทียบกับ @01:15 วันนี้ · Aging = Forecast @01:15 คืนนี้ · TREND 15 วัน', PAD, 62, '13px', '#c7d7f5');
   t('BBTEC NOC', W - PAD, 46, '700 16px', '#fff', 'right');
   const card = (X, Y, o) => {
     const c = o.c, L = X + 20, R = X + CW - 18;
@@ -4607,14 +4611,32 @@ window.nocCardsImage = function (cmp, tr, stamp) {
       const d = o.cur - o.snap, dc = d > 0 ? '#c62828' : d < 0 ? '#15803d' : '#6b7788';
       t('@01:15: ' + o.snap, L + nw + 14, Y + 56, '13px', '#6b7788'); t(d > 0 ? '▲ +' + d : d < 0 ? '▼ ' + d : '– 0', L + nw + 14, Y + 74, '700 14px', dc);
     }
+    if (o.ag && o.ag.some(v => v > 0)) {   // Aging tiles (forecast @01:15), right-aligned beside the big number
+      const ix = o.ag.map((v, i) => v > 0 ? i : -1).filter(i => i >= 0), tw = ix.length > 5 ? 40 : 44, tg = 4;
+      let tx0 = R - ix.length * tw - (ix.length - 1) * tg;
+      ix.forEach(i => {
+        rr(tx0, Y + 42, tw, 38, 7); x.fillStyle = AGC[i] + '55'; x.fill(); x.strokeStyle = AGC[i]; x.lineWidth = 1; x.stroke();
+        t(String(o.ag[i]), tx0 + tw / 2, Y + 63, '800 16px', AGN[i], 'center'); t(AGL[i], tx0 + tw / 2, Y + 75, '600 9.5px', '#52657a', 'center');
+        tx0 += tw + tg;
+      });
+    }
     const ty = Y + 98, top = o.top.slice(0, 5);
     if (top.length && o.cur) {
       const sum = top.reduce((s, p) => s + p[1], 0), mx = Math.max(1, ...top.map(p => p[1]));
       t('TOP 5 จังหวัด', L, ty, '600 11px', '#6b7788'); t(Math.round(sum / o.cur * 100) + '% ของทั้งหมด', R, ty, '11px', '#6b7788', 'right');
       top.forEach((p, i) => {
-        const yy = ty + 20 + i * 19, bx = R - 150, bw = 110;
+        const yy = ty + 20 + i * 19, bx = R - 230, bw = 190;
         t(String(i + 1), L, yy, '11px', '#9aa4b2'); t(String(p[0]), L + 16, yy, '13px', '#1b2533');
-        rr(bx, yy - 8, bw, 7, 3.5); x.fillStyle = '#eef2f7'; x.fill(); rr(bx, yy - 8, Math.max(7, bw * p[1] / mx), 7, 3.5); x.fillStyle = c; x.fill();
+        if (p[2] && p[2].some(v => v > 0)) {   // stacked aging bar with the count in each segment
+          const ks = p[2].map((v, k) => v > 0 ? k : -1).filter(k => k >= 0), sum2 = ks.reduce((a, k) => a + p[2][k], 0), rest = p[1] - sum2;
+          const tot = bw * p[1] / mx, MINW = 17, parts = ks.map(k => [k, p[2][k]]).concat(rest > 0 ? [[-1, rest]] : []);
+          let ws = parts.map(q => tot * q[1] / p[1]);
+          const small = ws.map(w => w < MINW), need = ws.reduce((a, w, j) => a + (small[j] ? MINW - w : 0), 0), big = ws.reduce((a, w, j) => a + (small[j] ? 0 : w), 0);
+          ws = ws.map((w, j) => small[j] ? MINW : Math.max(MINW, w - (big ? need * w / big : 0)));
+          x.save(); rr(bx, yy - 11, ws.reduce((a, w) => a + w, 0), 14, 4); x.clip(); let ox = bx;
+          parts.forEach((q, j) => { x.fillStyle = q[0] < 0 ? '#c2d3e5' : AGC[q[0]]; x.fillRect(ox, yy - 11, ws[j], 14); if (j) { x.fillStyle = '#fff'; x.fillRect(ox, yy - 11, 1, 14); } t(String(q[1]), ox + ws[j] / 2, yy, '800 10px', q[0] < 0 ? '#1b2533' : AGT[q[0]], 'center'); ox += ws[j]; });
+          x.restore();
+        } else { rr(bx, yy - 8, bw, 7, 3.5); x.fillStyle = '#eef2f7'; x.fill(); rr(bx, yy - 8, Math.max(7, bw * p[1] / mx), 7, 3.5); x.fillStyle = c; x.fill(); }
         t(String(p[1]), R, yy, '700 13px', '#1b2533', 'right');
       });
       if (o.cur - sum > 0) t('อื่นๆ อีก ' + (o.cur - sum) + ' ใบ', R, ty + 20 + 5 * 19, '11px', '#6b7788', 'right');
@@ -9764,7 +9786,7 @@ function renderPivot(ft) {
       if (!cmp) { const r = await fetch('/api/p0-snapshot-comparison'); if (r.ok) cmp = window.__p0CardsData = await r.json(); }
       if (!tr) { const r = await fetch('/api/p0-daily-trend'); if (r.ok) tr = await r.json(); }
     } catch (e) { console.error('P0 LINE cards data failed', e); }
-    try { return window.nocCardsImage ? window.nocCardsImage(cmp, tr, now.txt) : null; } catch (e) { console.error('P0 LINE cards image failed', e); return null; }
+    try { return window.nocCardsImage ? { p0: window.nocCardsImage(cmp, tr, now.txt, 'p0'), total: window.nocCardsImage(cmp, tr, now.txt, 'total') } : {}; } catch (e) { console.error('P0 LINE cards image failed', e); return {}; }
   }
   function p0lnSaveCv(cv, name) {
     if (!cv) return;
@@ -9816,7 +9838,8 @@ function renderPivot(ft) {
     el('p0-line-modal').style.display = 'block';
     try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch (e) {}
     const cards = await p0lnCardsCanvas(now);
-    p0lnPack = [{ name: 'ภาพรวม · การ์ด P0 + Total Pending', color: '#2563eb', sub: 'ส่งเป็นภาพแรก', cv: cards, file: 'Cards_' + now.file + '.png', text: null, msg: cards ? '' : 'สร้างภาพการ์ดไม่ได้ (โหลดข้อมูลการ์ด P0 / Total Pending ไม่สำเร็จ)' }];
+    p0lnPack = [{ name: 'ภาพรวม · การ์ด P0', color: '#b23a3a', sub: 'ส่งเป็นภาพแรก', cv: cards.p0 || null, file: 'Cards_P0_' + now.file + '.png', text: null, msg: cards.p0 ? '' : 'สร้างภาพการ์ด P0 ไม่ได้ (โหลดข้อมูลการ์ดไม่สำเร็จ)' },
+                { name: 'ภาพรวม · การ์ด Total Pending', color: '#27466f', sub: 'ส่งเป็นภาพที่ 2', cv: cards.total || null, file: 'Cards_TotalPending_' + now.file + '.png', text: null, msg: cards.total ? '' : 'สร้างภาพการ์ด Total Pending ไม่ได้ (โหลดข้อมูลการ์ดไม่สำเร็จ)' }];
     p0lnBms(T).forEach(b => {
       const c = p0lnCnt(b.bt);
       p0lnPack.push({ name: b.bk[1], color: b.bk[2], sub: b.bt.length ? b.bt.length + ' ใบ' + (c.wait ? ' · ❌ ' + c.wait : '') : 'ไม่มีใบค้าง', cv: p0lnBmImage(b, now), file: 'P0_' + (P0LN_SHORT[b.bk[0]] || 'BM') + '_' + now.file + '.png', text: p0lnBmText(b, now), waitText: p0lnBmWaitText(b, now), waitN: c.wait });
