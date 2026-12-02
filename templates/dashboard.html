@@ -4071,7 +4071,7 @@ function p2Body(){
 // ===== P0 SITE TYPE PANEL (end) =====
 function p0T5Esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 // Forecast aging @next 01:15 (explicit request): tiles beside the big number + stacked bar per Top-5 province.
-window.P0_CARD_NAME = { MB: 'Mobile SA1-4', FBB: 'Online SA1-4', NW_NSA12: 'Online NSA1-2' };   // display names on the P0 / Total Pending cards
+window.P0_CARD_NAME = { MB: 'Mobile SA1-4', FBB: 'Online SA1-4', NW_NSA12: 'NSA1-2' };   // display names on the P0 / Total Pending cards
 const P0AG_LBL = ['>30d', '<30d', '<7d', '<3d', '<1d', 'SLA'];
 const P0AG_FULL = ['เกิน SLA > 30 วัน', 'เกิน SLA < 30 วัน', 'เกิน SLA < 7 วัน', 'เกิน SLA < 3 วัน', 'เกิน SLA < 1 วัน', 'ยังอยู่ใน SLA'];
 const P0AG_COL = ['#8B2E2E', '#F2A6A6', '#F7C99E', '#F5E6A3', '#BFE3BF', '#6FAE6F'];
@@ -4574,7 +4574,7 @@ function nocMinFillP0(data) {
 window.nocCardsImage = function (cmp, tr, stamp, which) {
   const groups = (cmp && cmp.groups) || [];
   if (!groups.length) return null;
-  const NM = { MB: 'MOBILE SA1-4', FBB: 'ONLINE SA1-4', NW_NSA12: 'ONLINE NSA1-2', NSA34: 'NSA3 / NSA4' };
+  const NM = { MB: 'MOBILE SA1-4', FBB: 'ONLINE SA1-4', NW_NSA12: 'NSA1-2', NSA34: 'NSA3 / NSA4' };
   const AC = ['#2563eb', '#7c3aed', '#b45309', '#0891b2'];
   const lastSeries = arr => { arr = arr || []; const i = arr.findIndex(v => v != null); return i < 0 ? [] : arr.slice(i).map(v => v == null ? null : v); };
   const mk = (row, curK, snapK, topK, serK, agK, topAgK, waitK) => groups.filter(g => g[curK] != null).map((g, i) => ({
