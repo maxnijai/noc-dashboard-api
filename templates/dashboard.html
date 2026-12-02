@@ -3213,13 +3213,9 @@ async function loadP0SnapshotComparison(prefix) {
       const diffLabel = (g.diff > 0 ? '+' : '') + g.diff;
       return `
       <div class="p0eq-card" style="flex:1; min-width:190px; background:var(--bg2); border:1px solid var(--border); border-left:3px solid ${accent}; border-radius:var(--r); padding:12px 14px; position:relative;">
-        ${g.key === 'MB' && data.site_type_mb ? '<button type="button" class="p0-stbtn" onclick="p0OpenSiteType()" title="แยก Coverage P0 / Coverage P1 / Capacity ตามจังหวัด">Site Type ▸</button>' : ''}
-        ${g.key === 'MB' ? '<button type="button" class="p0-stbtn" style="right:92px;color:#d97706" onclick="mbfpOpen()" title="Ticket ที่จะเข้ากลุ่ม 1) >30 / 2) <30 / 3) <7 / 4) <3 days ตอน Snapshot 01:15 รอบถัดไป">Flag Priority ▸</button>' : ''}
-        ${g.key === 'FBB' ? '<button type="button" class="p0-stbtn" style="color:#d97706" onclick="mbfpOpen(\'FBB\')" title="Online SA1-4: Ticket ที่จะเข้ากลุ่ม 1) >30 / 2) <30 / 3) <7 / 4) <3 days ตอน Snapshot 01:15 รอบถัดไป">Flag Priority ▸</button>' : ''}
-        ${g.key === 'NSA34' ? '<button type="button" class="p0-stbtn" style="color:#d97706" onclick="p0OpenForecast()" title="NSA3/4 Flag Priority: P0 ปัจจุบัน vs @01:15 + Trend รายจังหวัด + รายใบ (แก้ Detail / Plan ได้)">Flag Priority ▸</button>' : ''}
-        ${({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] ? '<button type="button" class="fp-an-btn fp-an-card ' + ((g.key === 'MB' || g.key === 'NSA34' || g.key === 'FBB') ? 'low' : '') + '" data-an-bm="' + ({MB:'7.MB with SA1-4',FBB:'4.FBB with SA1-4',NW_NSA12:'3. All NW Incident NSA1-2',NSA34:'NSA3-4'})[g.key] + '" data-an-pr="P0">🔍 Analysis</button>' : ''}
+        ${g.key === 'NW_NSA12' ? '<button type="button" class="fp-an-btn fp-an-card" data-an-bm="3. All NW Incident NSA1-2" data-an-pr="P0">🔍 Analysis ▸</button>' : (window.P0HUB_TABS && window.P0HUB_TABS[g.key] ? '<button type="button" class="p0-stbtn p0hub-btn" onclick="p0HubOpen(\'' + g.key + '\')" title="Flag Priority · Analysis' + (g.key === 'MB' && data.site_type_mb ? ' · Site Type' : '') + ' (สลับเป็นแท็บด้านบนหน้าต่าง)">Flag Priority ▸<i>+' + (g.key === 'MB' && data.site_type_mb ? 2 : 1) + '</i></button>' : '')}
         <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" title="${g.label}">${(window.P0_CARD_NAME || {})[g.key] || g.label}</div>
-        <div class="p0ag-numrow" style="margin-top:${g.aging_fc_wait ? 24 : 0}px"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="p0" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_p0}</div>
+        <div class="p0ag-numrow" style="margin-top:${g.aging_fc_wait ? 6 : 0}px"><div class="p0ag-left"><div class="p0dd-click" data-dd-row="p0" data-dd-g="${g.key}" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ของกลุ่มนี้" style="font-size:32px; font-weight:800; line-height:1; display:inline-block; padding:0 4px; margin-left:-4px;">${g.current_p0}</div>
         <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="white-space:nowrap;">@01:15: <b>${g.snapshot_p0}</b></span>
           <span style="color:${diffColor}; font-weight:700; white-space:nowrap;">${diffArrow} ${diffLabel}</span>
@@ -3354,6 +3350,54 @@ window.p0SiteTypeLabel = function (k) { const t = window.P0_SITE_TYPES.find(x =>
   document.head.appendChild(st);
 })();
 let P0ST = { sel: '' };
+// ===== P0 CARD HUB (begin) - one "Flag Priority ▸" button per card; Flag Priority / Analysis / Site Type become tabs =====
+// Each tab opens the existing window unchanged; a tab strip is pinned above it to switch between them.
+window.P0HUB_TABS = {
+  MB:    [['fp', '🚩 Flag Priority'], ['an', '🔍 Analysis'], ['st', '📡 Site Type']],
+  FBB:   [['fp', '🚩 Flag Priority'], ['an', '🔍 Analysis']],
+  NSA34: [['fp', '🚩 Flag Priority'], ['an', '🔍 Analysis']],
+};
+const P0HUB_BM = { MB: '7.MB with SA1-4', FBB: '4.FBB with SA1-4', NSA34: 'NSA3-4' };
+const P0HUB = { key: null, tab: null, timer: null };
+function p0HubOverlays() { return ['mbfp-overlay', 'p0st-overlay', 'fc7-overlay', 'an-ov'].map(id => document.getElementById(id)).filter(Boolean); }
+function p0HubVisible(o) { return o.id === 'an-ov' ? o.classList.contains('on') : o.style.display !== 'none' && o.style.display !== ''; }
+function p0HubCloseAll() { p0HubOverlays().forEach(o => { if (o.id === 'an-ov') o.classList.remove('on'); else o.style.display = 'none'; }); }
+function p0HubBar() {
+  let bar = document.getElementById('p0hub-bar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'p0hub-bar';
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-p0hub-t]'); if (b) p0HubOpen(P0HUB.key, b.dataset.p0hubT); else if (e.target.closest('[data-p0hub-x]')) { p0HubCloseAll(); p0HubHide(); } });
+    document.body.appendChild(bar);
+  }
+  return bar;
+}
+function p0HubHide() { const bar = document.getElementById('p0hub-bar'); if (bar) bar.style.display = 'none'; clearInterval(P0HUB.timer); P0HUB.timer = null; P0HUB.key = null; }
+window.p0HubOpen = function (key, tab) {
+  let tabs = (window.P0HUB_TABS[key] || []).filter(t => t[0] !== 'st' || window.__p0SiteType);
+  if (!tabs.length) return;
+  tab = tabs.some(t => t[0] === tab) ? tab : tabs[0][0];
+  P0HUB.key = key; P0HUB.tab = tab;
+  p0HubCloseAll();
+  const nm = (window.P0_CARD_NAME || {})[key] || key;
+  const bar = p0HubBar();
+  bar.innerHTML = '<b>' + nm + '</b>' + tabs.map(t => '<button type="button" data-p0hub-t="' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '">' + t[1] + '</button>').join('') + '<button type="button" class="x" data-p0hub-x="1" title="ปิด">✕</button>';
+  bar.style.display = 'flex';
+  if (tab === 'fp') { if (key === 'NSA34') window.p0OpenForecast(); else window.mbfpOpen(key); }
+  else if (tab === 'st') window.p0OpenSiteType();
+  else { const b = document.createElement('button'); b.type = 'button'; b.hidden = true; b.dataset.anBm = P0HUB_BM[key]; b.dataset.anPr = 'P0'; document.body.appendChild(b); b.click(); b.remove(); }
+  setTimeout(() => p0HubOverlays().forEach(o => { o.style.paddingTop = '60px'; }), 0);   // keep the window clear of the tab strip
+  clearInterval(P0HUB.timer);
+  P0HUB.timer = setInterval(() => { if (!p0HubOverlays().some(p0HubVisible)) p0HubHide(); }, 400);   // window closed (✕ / Esc / backdrop) -> hide the tabs too
+};
+(function () {
+  const st = document.createElement('style');
+  st.textContent = '#p0hub-bar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:100005;display:none;align-items:center;gap:4px;background:var(--bg2);border:1px solid var(--border2);border-radius:999px;padding:4px 6px 4px 14px;box-shadow:0 6px 24px rgba(15,23,42,.28);max-width:calc(100vw - 24px);overflow-x:auto;white-space:nowrap}' +
+    '#p0hub-bar b{font-size:12.5px;margin-right:6px;color:var(--text)}#p0hub-bar button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:var(--text3);padding:6px 12px;border-radius:999px;cursor:pointer}' +
+    '#p0hub-bar button.on{background:#fff1e0;color:#b45309}#p0hub-bar button:hover:not(.on){background:var(--bg3);color:var(--text)}#p0hub-bar button.x{color:var(--text3);padding:6px 10px}' +
+    '.p0hub-btn{color:#d97706!important;border-color:#f0a35e!important;background:#fff7ed!important}.p0hub-btn i{font-style:normal;font-weight:600;color:#9a6b2f;margin-left:4px}';
+  document.head.appendChild(st);
+})();
+// ===== P0 CARD HUB (end) =====
 window.p0OpenSiteType = function () {
   const d = window.__p0SiteType;
   if (!d) return;
@@ -9330,7 +9374,7 @@ function renderPivot(ft) {
     const totalCard = `
       <div class="p0eq-card" style="height:100%; border-left:3px solid #B23A3A; padding:12px 14px;">
         <div style="font-size:11px; color:var(--text3); text-transform:uppercase; letter-spacing:.03em; margin-bottom:8px; white-space:nowrap;">🔴 Total P0</div>
-        <div class="p0ag-numrow" style="margin-top:${cachedSnapshotData && cachedSnapshotData.overall_aging_fc_wait ? 24 : 0}px"><div class="p0ag-left">
+        <div class="p0ag-numrow" style="margin-top:${cachedSnapshotData && cachedSnapshotData.overall_aging_fc_wait ? 6 : 0}px"><div class="p0ag-left">
         <div class="p0dd-click" data-dd-row="p0" data-dd-g="ALL" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ทั้งหมด" style="font-size:32px; font-weight:800; line-height:1; color:${totalP0 > 0 ? '#B23A3A' : 'var(--text3)'}; display:inline-block; padding:0 4px; margin-left:-4px;">${totalP0}</div>
         <div id="p0-total-p0-compare">${renderTotalP0CompareInner(cachedSnapshotData)}</div>
         </div><div id="p0-total-agtiles" style="display:contents">${cachedSnapshotData ? p0AgTilesHtml(cachedSnapshotData.overall_aging_fc, totalP0, false, cachedSnapshotData.overall_aging_fc_wait) : ''}</div></div>
