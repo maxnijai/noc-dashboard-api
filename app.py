@@ -43,6 +43,7 @@ import historical_closed_ticket
 import sa2_risk
 import sa2_risk_live
 import pm_nodeb
+import intrusion
 import ofc_monitor
 import site_capacity
 import coverage_test
@@ -3477,6 +3478,16 @@ def api_p0_nsa34_p2():
         return jsonify(build_nsa34_p2(gs_client))
     except Exception as e:
         log.exception("p0-nsa34-p2 API failed")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/intrusion')
+def api_intrusion():
+    """Intrusion / Door alarm tickets (NOR1 + NOR2, SUBJECT has 'Intrusion' or 'Door')."""
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        return jsonify(intrusion.build(gs_client, use_cache=request.args.get('fresh') != '1'))
+    except Exception as e:
+        log.exception("intrusion API failed")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/loy-krathong')
