@@ -1637,9 +1637,7 @@ def build_exclusive_pending_response(gs_client=None, priority_filter=None, restr
             skipped_no_province += 1
             continue
         wl = work_log.get(ticket_id, {})
-        mateline = mateline_lookup.get(ticket_id.upper()) or {
-            "status_mateline": "(ไม่พบใน MatelineX)", "mateline_wo_status": "",
-        }
+        mateline = mateline_lookup.get(ticket_id.upper()) or _nf_entry(r, now_dt)
         over_sla_day = r.get("Over_SLA_Day")
         try:
             over_sla_day = float(over_sla_day)
@@ -2322,13 +2320,14 @@ def _fc_aging_idx(target_finish_str, reference_dt):
     return None
 
 
-def _p0_aging_forecast_by_group(rows, reference_dt, extras=None):
+def _p0_aging_forecast_by_group(rows, reference_dt, extras=None, now_dt=None):
     """Per group: forecast aging split of the P0 card tickets at the next 01:15 (explicit request).
     Same scope / CORP filter / group matching / FBB P0+P1 rule as _count_p0_by_group, so every
     group's 5 numbers add up to its card number. Returns {key: {"all": [5 ints], "prov": {prov: [5 ints]}}}."""
     from ticket_views import row_matches_view
     apply_tog = _rows_have_owner_group(rows)
-    out = {k: {"all": [0] * 5, "prov": {}, "tall": [0] * 6, "tprov": {}, "wait": [0] * 5} for k in P0_COMPARISON_GROUPS}
+    out = {k: {"all": [0] * 5, "prov": {}, "tall": [0] * 6, "tprov": {}, "wait": [0] * 5, "wc": [0] * 5} for k in P0_COMPARISON_GROUPS}
+    now_dt = now_dt or bangkok_now()
     for r in rows:
         if str(r.get("Region", "")).strip() not in PENDING_TICKET_REGIONS:
             continue
@@ -2350,8 +2349,16 @@ def _p0_aging_forecast_by_group(rows, reference_dt, extras=None):
             out[key]["all"][idx] += 1
             out[key]["prov"].setdefault(prov, [0] * 5)[idx] += 1
             # ❌ no Mateline action today (same rule as the drill down / P0 LINE pack: no Daily row = wait)
-            if extras is not None and (extras.get(str(r.get("TICKETID", "")).strip().upper(), {}).get("st") or "wait") == "wait":
-                out[key]["wait"][idx] += 1
+            if extras is not None:
+                ex = extras.get(str(r.get("TICKETID", "")).strip().upper())
+                if ex is None:   # not in MatelineX -> judge by CREATIONDATE
+                    nf = _nf_state(r.get("CREATIONDATE"), now_dt)
+                    if nf == "wc":
+                        out[key]["wc"][idx] += 1
+                    elif nf is None:
+                        out[key]["wait"][idx] += 1
+                elif (ex.get("st") or "wait") == "wait":
+                    out[key]["wait"][idx] += 1
     return out
 
 
@@ -2435,6 +2442,27 @@ def _dd_daily_extras(gs_client, today_str=None):
     return out
 
 
+# Ticket not found in MatelineX (explicit request): judge by CREATIONDATE instead of
+# lumping it into "Wait Action". Opened <= NF_NEW_HOURS ago -> probably not synced yet;
+# older -> most likely waiting to be closed (no field work needed). Neither counts as ❌.
+NF_NEW_HOURS = 1
+NF_TEXT = {"new": "🆕 เพิ่งเปิด · รอเข้า MatelineX", "wc": "⏳ คาดว่า Waiting Closed"}
+
+
+def _nf_state(creation_str, now_dt):
+    """'new' / 'wc' for a ticket absent from MatelineX, None when CREATIONDATE is unusable."""
+    c = _parse_dt(creation_str)
+    if c is None:
+        return None
+    hrs = (now_dt.replace(tzinfo=None) - c.replace(tzinfo=None)).total_seconds() / 3600
+    return "new" if hrs <= NF_NEW_HOURS else "wc"
+
+
+def _nf_entry(r, now_dt):
+    st = _nf_state(r.get("CREATIONDATE"), now_dt)
+    return {"status_mateline": NF_TEXT.get(st, "(ไม่พบใน MatelineX)"), "mateline_wo_status": ""}
+
+
 _AG_ST_TEXT = {"wait": "Wait Action", "dep": "Departed", "arr": "Arrived", "done": "Completed", "closed": "Closed"}
 
 
@@ -2477,13 +2505,15 @@ def build_p0_aging_detail(gs_client, group, bucket):
             if not row_matches_view(r, key) or priority not in _p0_allowed(key):
                 continue
             ex = extras.get(tid.upper()) if extras else None
-            st = (ex or {}).get("st") or "wait"
+            nf = _nf_state(r.get("CREATIONDATE"), now_dt) if (extras and ex is None) else None
+            st = (ex or {}).get("st") or nf or "wait"
             w = wl.get(tid, {}) if isinstance(wl, dict) else {}
             tf = _parse_dt(r.get("TARGETFINISH"))
             out.append({
                 "id": tid, "g": key, "pr": priority,
-                "ms": _AG_ST_TEXT.get(st, st) if ex else "(ไม่พบใน MatelineX)",
+                "ms": _AG_ST_TEXT.get(st, st) if ex else NF_TEXT.get(nf, "(ไม่พบใน MatelineX)"),
                 "na": 1 if st == "wait" else 0,
+                "wc": 1 if st == "wc" else 0,
                 "subj": str(r.get("SUBJECT", "") or "").strip(),
                 "prov": (_extract_region_province(r.get("TRUEOWNERGROUP"))[1] if apply_tog else None) or str(r.get("PROVINCE", "") or "").strip() or "(ไม่ระบุ)",
                 "dist": str(r.get("DISTRICT", "") or "").strip(),
@@ -2536,7 +2566,7 @@ def build_p0_drilldown(gs_client):
         tid = str(r.get("TICKETID", "")).strip()
         ex = extras.get(tid.upper(), {})
         team = ex.get("team") or str(r.get("Tech_Team", "") or "").strip()
-        st = ex.get("st") or "wait"
+        st = ex.get("st") or ((_nf_state(r.get("CREATIONDATE"), now_dt) if extras else None) or "wait")
         lat, lon = _dd_coord(r.get("LATITUDE"), 5, 21), _dd_coord(r.get("LONGITUDE"), 97, 106)
         if lat is None or lon is None:
             lat = lon = None
@@ -2774,7 +2804,7 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
     aging_fc = None
     overall_aging_fc = overall_prov_aging_fc = None
     overall_total_aging_fc = overall_tprov_aging_fc = None
-    overall_aging_fc_wait = None
+    overall_aging_fc_wait = overall_aging_fc_wc = None
     _extras = None
     try:
         try:
@@ -2782,7 +2812,7 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         except Exception:
             log.exception("build_p0_snapshot_comparison: Mateline status read failed - aging tiles without ❌")
             _extras = None
-        aging_fc = _p0_aging_forecast_by_group(live_rows, current_reference_dt, _extras)
+        aging_fc = _p0_aging_forecast_by_group(live_rows, current_reference_dt, _extras, now_dt)
         for key in P0_COMPARISON_GROUPS:
             if sum(aging_fc[key]["all"]) != current_counts[key]:
                 log.warning("P0 aging forecast: group %s sums to %s, card says %s", key, sum(aging_fc[key]["all"]), current_counts[key])
@@ -2794,6 +2824,7 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
                 for i in range(5):
                     acc[i] += arr[i]
         overall_aging_fc_wait = [sum(aging_fc[k]["wait"][i] for k in P0_COMPARISON_GROUPS) for i in range(5)] if _extras is not None else None
+        overall_aging_fc_wc = [sum(aging_fc[k]["wc"][i] for k in P0_COMPARISON_GROUPS) for i in range(5)] if _extras is not None else None
         overall_total_aging_fc = [sum(aging_fc[k]["tall"][i] for k in P0_COMPARISON_GROUPS) for i in range(6)]
         overall_tprov_aging_fc = {}
         for k in P0_COMPARISON_GROUPS:
@@ -2807,7 +2838,7 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         log.exception("build_p0_snapshot_comparison: aging forecast failed - cards render without it")
         aging_fc = overall_aging_fc = overall_prov_aging_fc = None
         overall_total_aging_fc = overall_tprov_aging_fc = None
-        overall_aging_fc_wait = None
+        overall_aging_fc_wait = overall_aging_fc_wc = None
 
     site_type_mb = None
     try:
@@ -2840,6 +2871,7 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         if aging_fc:
             g["aging_fc"] = aging_fc[key]["all"]
             g["aging_fc_wait"] = aging_fc[key]["wait"] if _extras is not None else None   # ❌ no action today, per aging bucket
+            g["aging_fc_wc"] = aging_fc[key]["wc"] if _extras is not None else None       # ⏳ not in MatelineX, opened > 1 h ago
             g["top_p0_aging"] = {p: aging_fc[key]["prov"].get(p, [0] * 5) for p, _ in (g["top_p0"] or [])}
             g["total_aging_fc"] = aging_fc[key]["tall"]   # [>30d, <30d, <7d, <3d, <1d, within SLA] @next 01:15
             g["top_total_aging"] = {p: aging_fc[key]["tprov"].get(p, [0] * 6) for p, _ in (g["top_total"] or [])}
@@ -2857,6 +2889,7 @@ def build_p0_snapshot_comparison(gs_client, drive_service, use_cache=True):
         "overall_aging_fc": overall_aging_fc,     # additive: forecast aging @next 01:15 summed over the 4 groups
         "overall_total_aging_fc": overall_total_aging_fc,
         "overall_aging_fc_wait": overall_aging_fc_wait,
+        "overall_aging_fc_wc": overall_aging_fc_wc,
         "overall_top_total_aging": ({p: (overall_tprov_aging_fc or {}).get(p, [0] * 6) for p, _ in overall_top_total}
                                     if overall_top_total and overall_tprov_aging_fc is not None else None),
         "overall_top_p0_aging": ({p: (overall_prov_aging_fc or {}).get(p, [0] * 5) for p, _ in overall_top_p0}
@@ -3356,9 +3389,7 @@ def build_online_sla_response(gs_client=None):
 
         ticket_id = str(r.get("TICKETID", "")).strip()
         wl = work_log.get(ticket_id, {})
-        mateline = mateline_lookup.get(ticket_id.upper()) or {
-            "status_mateline": "(ไม่พบใน MatelineX)", "mateline_wo_status": "",
-        }
+        mateline = mateline_lookup.get(ticket_id.upper()) or _nf_entry(r, now_dt)
         over_sla_day = r.get("Over_SLA_Day")
         try:
             over_sla_day = float(over_sla_day)

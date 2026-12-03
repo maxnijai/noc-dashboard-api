@@ -374,7 +374,8 @@ def build_forecast(gs_client, days=FORECAST_DAYS):
             "group_problem": wl.get("group_problem", ""), "action_team": wl.get("action_team", ""),
             "image_link": wl.get("image_link", ""), "updated_at": wl.get("updated_at", ""), "updated_by": wl.get("updated_by", ""),
             "flag": pt.flag_logic_text(entry, now_dt),
-            "ml": ml_map.get((ml_lookup.get(tid.upper()) or {}).get("status_mateline", ""), "nf"),
+            "ml": (ml_map.get((ml_lookup.get(tid.upper()) or {}).get("status_mateline", ""), "nf") if ml_lookup.get(tid.upper())
+                   else ((pt._nf_state(r.get("CREATIONDATE"), now_dt) if ml_lookup else None) or "nf")),   # not in MatelineX -> 🆕/⏳ by CREATIONDATE
             "kasem": (kasem.get(tid) or {}).get("comment", ""), "kasem_at": (kasem.get(tid) or {}).get("updated_at", ""),
         })
     tickets.sort(key=lambda t: (t["k"], t["prov"], t["id"]))
