@@ -845,6 +845,10 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 10.5h12l-1.6 3H3.6z" fill="#e0a21e"/><path d="M8 2.5c1.4 1.8 2 3.1 2 4.2a2 2 0 11-4 0c0-1.1.6-2.4 2-4.2z" fill="#f0613a"/><path d="M8 8.7v1.8" stroke="#e0a21e" stroke-width="1.2"/></svg>
     Loy Krathong 2026
   </div>
+  <div class="nav-item" onclick="showPage('intrusion')">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3.5" y="1.8" width="9" height="12.4" rx="1" stroke="#f97316" stroke-width="1.4"/><circle cx="10" cy="8.3" r="0.9" fill="#f97316"/><path d="M1.5 14.2h13" stroke="#dc2626" stroke-width="1.4" stroke-linecap="round"/></svg>
+    Intrusion / Door
+  </div>
   <div class="nav-item" onclick="showPage('floodnan')">
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 9c1.2-1.3 2.4-1.3 3.6 0s2.4 1.3 3.6 0 2.4-1.3 3.6 0" stroke="#58a6ff" stroke-width="1.4" stroke-linecap="round"/><path d="M2 12.5c1.2-1.3 2.4-1.3 3.6 0s2.4 1.3 3.6 0 2.4-1.3 3.6 0" stroke="#58a6ff" stroke-width="1.4" stroke-linecap="round" opacity=".5"/><path d="M8 1.5c1.8 2.1 3 3.9 3 5.3a3 3 0 11-6 0c0-1.4 1.2-3.2 3-5.3z" fill="#58a6ff"/></svg>
     NOR Monitoring
@@ -2727,6 +2731,63 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
     <div class="s2-kpis" id="s2-kpi"></div>
     <div class="s2-bar" id="s2-bar"></div>
     <div class="s2-tw"><table><thead><tr><th>SLA</th><th>INC / Vendor TT</th><th>Severity</th><th>Zone</th><th>Ring / Site</th><th>เสี่ยงล้ม</th><th>Description</th><th>ทีม OWS</th><th>สถานะ OWS</th><th>Alarm</th><th>Ticket</th></tr></thead><tbody id="s2-tb"></tbody></table></div>
+  </div>
+
+  <!-- INTRUSION / DOOR ALARM (NOR1 + NOR2, SUBJECT has Intrusion or Door) -->
+  <div class="page" id="page-intrusion">
+    <style>
+      #page-intrusion { display:none; }
+      #page-intrusion.active { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; padding:16px 20px 40px; min-width:0; }
+      #page-intrusion .it-hero { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:center; justify-content:space-between; background:linear-gradient(110deg,#1c1917,#44403c 50%,#9a3412); color:#fff; border-radius:10px; padding:14px 18px; }
+      #page-intrusion .it-hero h2 { margin:0; font-size:19px; color:#fff; }
+      #page-intrusion .it-hero .s { font-size:12px; opacity:.88; margin-top:3px; }
+      #page-intrusion .it-btns { display:flex; gap:8px; flex-wrap:wrap; }
+      #page-intrusion .it-btns button { border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.12); color:#fff; border-radius:6px; padding:5px 12px; font:inherit; font-size:12px; cursor:pointer; }
+      #page-intrusion .it-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+      #page-intrusion .it-k { background:var(--bg2); border:1px solid var(--border); border-left:4px solid var(--c); border-radius:8px; padding:9px 12px; min-width:0; }
+      #page-intrusion .it-k .t { font-size:11px; color:var(--text3); }
+      #page-intrusion .it-k .n { font-size:26px; font-weight:800; color:var(--c); line-height:1.15; font-variant-numeric:tabular-nums; }
+      #page-intrusion .it-k .d { font-size:11px; color:var(--text2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #page-intrusion .it-g3 { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); gap:12px; }
+      @media (max-width:1100px) { #page-intrusion .it-g3 { grid-template-columns:minmax(0,1fr); } }
+      #page-intrusion .it-p { background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:12px 14px; min-width:0; }
+      #page-intrusion .it-p h3 { margin:0 0 8px; font-size:13px; display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+      #page-intrusion .it-p h3 span { font-weight:400; font-size:11px; color:var(--text3); }
+      #it-map { height:360px; border-radius:8px; border:1px solid var(--border); }
+      #page-intrusion .it-pv { display:grid; grid-template-columns:70px minmax(0,1fr) 30px; gap:8px; align-items:center; padding:3px 4px; font-size:12.5px; cursor:pointer; border-radius:4px; }
+      #page-intrusion .it-pv:hover { background:var(--bg3); }
+      #page-intrusion .it-pv.d { grid-template-columns:18px minmax(0,150px) minmax(0,1fr) 26px; }
+      #page-intrusion .it-bar { display:flex; height:16px; border-radius:4px; overflow:hidden; background:var(--bg3); min-width:16px; }
+      #page-intrusion .it-bar i { display:flex; align-items:center; justify-content:center; font-style:normal; font-size:10px; font-weight:800; color:#fff; min-width:14px; }
+      #page-intrusion .it-sub { font-size:11px; color:var(--text3); }
+      #page-intrusion .it-flt { display:flex; flex-wrap:wrap; gap:6px; align-items:center; background:var(--bg2); border:1px solid var(--border); border-radius:8px; padding:8px 10px; }
+      #page-intrusion .it-flt .l { font-size:11px; color:var(--text3); margin-left:6px; }
+      #page-intrusion .it-chip { border:1px solid var(--border); background:var(--bg3); color:var(--text2); border-radius:999px; padding:2px 10px; font:inherit; font-size:12px; cursor:pointer; }
+      #page-intrusion .it-chip.on { background:#9a3412; border-color:#9a3412; color:#fff; }
+      #page-intrusion .it-tw { background:var(--bg2); border:1px solid var(--border); border-radius:8px; overflow:auto; max-height:70vh; }
+      #page-intrusion table { border-collapse:collapse; width:100%; min-width:1450px; font-size:12.5px; }
+      #page-intrusion th { position:sticky; top:0; z-index:2; background:var(--bg3); color:var(--text3); font-size:11px; text-transform:uppercase; letter-spacing:.03em; text-align:left; padding:8px; border-bottom:1px solid var(--border); white-space:nowrap; }
+      #page-intrusion td { padding:8px; border-bottom:1px solid var(--border); vertical-align:top; white-space:normal; }
+      #page-intrusion tr.it-prow td { background:var(--bg3); font-weight:800; color:#c2410c; padding:6px 8px; }
+      #page-intrusion .m { font-family:'IBM Plex Mono',Consolas,monospace; font-size:11.5px; }
+      #page-intrusion .it-tg { font-size:10.5px; font-weight:800; border-radius:4px; padding:1px 7px; white-space:nowrap; }
+      #page-intrusion .it-tg.in { background:#fee2e2; color:#b91c1c; } #page-intrusion .it-tg.dr { background:#ffedd5; color:#c2410c; }
+      #page-intrusion .it-ms { display:inline-block; font-size:11px; font-weight:700; border-radius:4px; padding:2px 8px; color:#fff; white-space:nowrap; }
+      #page-intrusion mark { background:#fde68a; color:inherit; border-radius:2px; padding:0 1px; }
+      #page-intrusion .it-err { background:var(--red-bg); color:var(--red); border-radius:8px; padding:10px 14px; }
+      .it-pin { width:24px; height:30px; } .it-pin b { position:absolute; left:0; top:4px; width:24px; text-align:center; color:#fff; font:800 10px/1 sans-serif; }
+    </style>
+    <div class="it-hero"><div><h2>🚪 Intrusion / Door Alarm · NOR</h2><div class="s" id="it-sub">GGS Pending · SUBJECT มี "Intrusion" หรือ "Door" · NOR1 + NOR2 · กำลังโหลด...</div></div>
+      <div class="it-btns"><button type="button" id="it-cpl">📋 Copy ส่ง LINE</button><button type="button" id="it-cpi">🖼 Copy ภาพ</button><button type="button" id="it-xls">⬇ Export Excel</button><button type="button" id="it-rf">⟳ Refresh</button></div></div>
+    <div id="it-err"></div>
+    <div class="it-kpis" id="it-kpi"></div>
+    <div class="it-g3">
+      <div class="it-p"><h3>🗺️ แผนที่ <span>หมุดแดง = Intrusion · ส้ม = Door · ตัวเลข = จำนวนใบในไซต์ · คลิกหมุดดูรายละเอียด</span></h3><div id="it-map"></div><div class="it-sub" id="it-nocoord" style="margin-top:4px"></div></div>
+      <div class="it-p"><h3>📍 รายจังหวัด <span>แยก Intrusion / Door · คลิกเพื่อกรอง</span></h3><div id="it-pv"></div><div class="it-sub" style="margin-top:6px"><span style="color:#dc2626">■</span> Intrusion &nbsp; <span style="color:#f97316">■</span> Door</div></div>
+      <div class="it-p"><h3>🏘️ อำเภอที่เกิดมากสุด <span>คลิกเพื่อกรอง</span></h3><div id="it-dt"></div></div>
+    </div>
+    <div class="it-flt" id="it-flt"></div>
+    <div class="it-tw"><table><thead><tr><th>TICKETID</th><th>ประเภท</th><th>Severity</th><th>Priority</th><th>Region</th><th>จังหวัด</th><th>District</th><th>CINAME</th><th>SUBJECT</th><th>Create Time</th><th>เปิดมาแล้ว</th><th>สถานะ OWS</th><th>ทีม</th></tr></thead><tbody id="it-tb"></tbody></table></div>
   </div>
 
   <div class="page" id="page-loykrathong">
@@ -7531,6 +7592,7 @@ function showPage(id) {
   if (id==='covtest') { setTimeout(()=>{ if (window.initCovTestTab) window.initCovTestTab(); },50); }
   if (id==='generatortest') { setTimeout(()=>{ if (window.initGeneratorTestTab) window.initGeneratorTestTab(); },50); }
   if (id==='floodnan') { setTimeout(()=>{ if (window.initFloodNanTab) window.initFloodNanTab(); },50); }
+  if (id==='intrusion') { setTimeout(()=>{ if (window.initIntrusionTab) window.initIntrusionTab(); },50); }
   if (id==='loykrathong') { setTimeout(()=>{ if (window.initLoyKrathongTab) window.initLoyKrathongTab(); },50); }
   toggleMobileSidebar(false); // picking a tab on mobile should close the drawer
 }
@@ -20761,6 +20823,131 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   };
 })();
 // ===== LOY KRATHONG 2026 MONITOR (end) =====
+// ===== INTRUSION / DOOR ALARM (begin) =====
+(function () {
+  var D = null, T = [], F = { t: 'ALL', rg: 'ALL', pv: '', dt: '' }, MAP = null, LAYER = null, timer = null;
+  var MS = { 'Wait Action': '#E24B4A', 'Departed': '#3b82f6', 'Arrived': '#e08a1e', 'Completed': '#3f9142', 'Closed': '#64748b', '⏳ คาดว่า Waiting Closed': '#7c3aed', '🆕 เพิ่งเปิด · รอเข้า MatelineX': '#60a5fa' };
+  var PRC = { P0: '#B23A3A', P1: '#d97706', P2: '#2563eb', P3: '#64748b' };
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function hl(s) { return esc(s).replace(/(intrusion|door)/ig, '<mark>$1</mark>'); }
+  function age(d) { return d == null ? '-' : d < 1 ? Math.max(0, Math.round(d * 24)) + ' ชม.' : d.toFixed(1) + ' วัน'; }
+  function isNA(t) { return /^Wait Action|Back Date|^\(ไม่พบ/.test(t.ows); }
+  function list() { return T.filter(function (t) { return (F.t === 'ALL' || t.kind === F.t) && (F.rg === 'ALL' || t.rg === F.rg) && (!F.pv || t.prov === F.pv) && (!F.dt || t.prov + '|' + t.dist === F.dt); }); }
+  function topD(L) { var m = {}; L.forEach(function (t) { var k = t.prov + '|' + t.dist, o = m[k] || (m[k] = { k: k, p: t.prov, d: t.dist, in: 0, dr: 0, n: 0 }); o[t.kind]++; o.n++; }); return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.n - a.n || b.in - a.in || a.p.localeCompare(b.p) || a.d.localeCompare(b.d); }); }
+  function bar(i, d, w) { return '<div class="it-bar" style="width:' + w + '%">' + (i ? '<i style="flex:' + i + ';background:#dc2626">' + i + '</i>' : '') + (d ? '<i style="flex:' + d + ';background:#f97316">' + d + '</i>' : '') + '</div>'; }
+  function render() {
+    var all = T, c = function (f) { return all.filter(f).length; }, td = topD(all);
+    var K = [['ทั้งหมด', all.length, '#44403c', 'NOR1 ' + c(function (t) { return t.rg === 'NOR1'; }) + ' · NOR2 ' + c(function (t) { return t.rg === 'NOR2'; })], ['🚨 Intrusion', c(function (t) { return t.kind === 'in'; }), '#b91c1c', ''], ['🚪 Door', c(function (t) { return t.kind === 'dr'; }), '#c2410c', ''],
+      ['❌ ยังไม่มี Action', c(isNA), '#E24B4A', 'OWS วันนี้'], ['🏘️ อำเภอมากสุด', td[0] ? td[0].n : 0, '#9a3412', td[0] ? td[0].p + ' / อ.' + td[0].d : ''], ['⏱ เปิดเกิน 3 วัน', c(function (t) { return t.age > 3; }), '#7c2d12', '']];
+    $('it-kpi').innerHTML = K.map(function (k) { return '<div class="it-k" style="--c:' + k[2] + '"><div class="t">' + k[0] + '</div><div class="n">' + k[1] + '</div><div class="d" title="' + esc(k[3]) + '">' + esc(k[3]) + '</div></div>'; }).join('');
+    var P = {}; all.forEach(function (t) { var p = P[t.prov] || (P[t.prov] = { in: 0, dr: 0 }); p[t.kind]++; });
+    var ks = Object.keys(P).sort(function (a, b) { return (P[b].in + P[b].dr) - (P[a].in + P[a].dr) || a.localeCompare(b); }), mx = ks.length ? P[ks[0]].in + P[ks[0]].dr : 1;
+    $('it-pv').innerHTML = ks.length ? ks.map(function (k) { var p = P[k], n = p.in + p.dr; return '<div class="it-pv" data-it-pv="' + esc(k) + '"' + (F.pv === k ? ' style="background:var(--bg3)"' : '') + '><b>' + esc(k) + '</b>' + bar(p.in, p.dr, n / mx * 100) + '<b style="text-align:right">' + n + '</b></div>'; }).join('') : '<div class="it-sub">ไม่มี Ticket</div>';
+    var dm = td.length ? td[0].n : 1;
+    $('it-dt').innerHTML = td.length ? td.slice(0, 8).map(function (x, i) { return '<div class="it-pv d" data-it-dt="' + esc(x.k) + '"' + (F.dt === x.k ? ' style="background:var(--bg3)"' : '') + '><span class="it-sub">' + (i + 1) + '</span><span style="min-width:0"><b>อ.' + esc(x.d) + '</b><div class="it-sub">' + esc(x.p) + '</div></span>' + bar(x.in, x.dr, x.n / dm * 100) + '<b style="text-align:right">' + x.n + '</b></div>'; }).join('') + (td.length > 8 ? '<div class="it-sub" style="text-align:right">อื่นๆ อีก ' + (td.length - 8) + ' อำเภอ</div>' : '') : '<div class="it-sub">ไม่มี Ticket</div>';
+    function chips(key, opts) { return opts.map(function (o) { return '<button type="button" class="it-chip' + (F[key] === o[0] ? ' on' : '') + '" data-it-f="' + key + '" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join(''); }
+    var L = list();
+    $('it-flt').innerHTML = '<span class="l">ประเภท</span>' + chips('t', [['ALL', 'ทั้งหมด'], ['in', '🚨 Intrusion'], ['dr', '🚪 Door']]) + '<span class="l">Region</span>' + chips('rg', [['ALL', 'ทั้งหมด'], ['NOR1', 'NOR1'], ['NOR2', 'NOR2']]) +
+      (F.pv ? '<button type="button" class="it-chip on" data-it-f="pv" data-v="">จังหวัด ' + esc(F.pv) + ' ✕</button>' : '') + (F.dt ? '<button type="button" class="it-chip on" data-it-f="dt" data-v="">อ.' + esc(F.dt.split('|')[1]) + ' ✕</button>' : '') +
+      '<span style="flex:1"></span><span class="l">' + L.length + ' ใบ · เรียงจังหวัด → อำเภอ</span>';
+    var lp = '';
+    $('it-tb').innerHTML = L.length ? L.map(function (t) {
+      var h = '';
+      if (t.prov !== lp) { lp = t.prov; var n = L.filter(function (x) { return x.prov === t.prov; }); h = '<tr class="it-prow"><td colspan="13">📍 ' + esc(t.prov) + ' · ' + n.length + ' ใบ (🚨 ' + n.filter(function (x) { return x.kind === 'in'; }).length + ' · 🚪 ' + n.filter(function (x) { return x.kind === 'dr'; }).length + ')</td></tr>'; }
+      return h + '<tr><td class="m" style="white-space:nowrap"><b>' + esc(t.id) + '</b></td><td><span class="it-tg ' + t.kind + '">' + (t.kind === 'in' ? '🚨 Intrusion' : '🚪 Door') + '</span></td><td>' + esc(t.sev) + '</td><td><span class="it-ms" style="background:' + (PRC[t.pr] || '#64748b') + '">' + esc(t.pr) + '</span></td><td>' + esc(t.rg) + '</td><td><b>' + esc(t.prov) + '</b></td><td>' + esc(t.dist) + '</td><td class="m">' + esc(t.ci) + '</td><td style="min-width:300px;max-width:420px">' + hl(t.subj) + '</td><td style="white-space:nowrap">' + esc(t.created) + '</td><td style="white-space:nowrap;' + (t.age > 3 ? 'color:#b91c1c;font-weight:700' : '') + '">' + age(t.age) + '</td><td><span class="it-ms" style="background:' + (MS[t.ows] || '#64748b') + '">' + esc(t.ows) + '</span></td><td class="it-sub">' + esc(t.team || '-') + '</td></tr>';
+    }).join('') : '<tr><td colspan="13" style="text-align:center;padding:24px;color:var(--text3)">' + (D ? 'ไม่มี Ticket Intrusion / Door' : 'กำลังโหลด...') + '</td></tr>';
+    drawMap(L);
+  }
+  function drawMap(L) {
+    if (typeof window.L === 'undefined' || !$('it-map')) return;
+    if (!MAP) { MAP = window.L.map('it-map', { zoomControl: true }); window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap' }).addTo(MAP); MAP.setView([18.2, 99.9], 7); }
+    if (LAYER) LAYER.remove(); LAYER = window.L.layerGroup().addTo(MAP);
+    var by = {}, no = 0, pts = [];
+    L.forEach(function (t) { if (t.la == null || t.lo == null) { no++; return; } var k = t.ci || (t.la + ',' + t.lo); (by[k] = by[k] || []).push(t); });
+    Object.keys(by).forEach(function (k) {
+      var a = by[k], t0 = a[0], inn = a.some(function (t) { return t.kind === 'in'; }), c = inn ? '#dc2626' : '#f97316';
+      var ic = window.L.divIcon({ className: '', iconSize: [24, 30], iconAnchor: [12, 30], html: '<div class="it-pin" style="position:relative"><svg width="24" height="30" viewBox="0 0 24 30"><path d="M12 29s10-9 10-17A10 10 0 0 0 2 12c0 8 10 17 10 17z" fill="' + c + '" stroke="#fff" stroke-width="1.6"/></svg><b>' + a.length + '</b></div>' });
+      window.L.marker([t0.la, t0.lo], { icon: ic }).addTo(LAYER).bindPopup('<b>' + esc(t0.ci || '-') + '</b> · ' + esc(t0.prov) + ' / อ.' + esc(t0.dist) + '<br>' + a.map(function (t) { return (t.kind === 'in' ? '🚨 ' : '🚪 ') + esc(t.id) + ' · ' + esc(t.ows) + ' · ' + age(t.age); }).join('<br>'));
+      pts.push([t0.la, t0.lo]);
+    });
+    if (pts.length) MAP.fitBounds(pts, { padding: [24, 24], maxZoom: 11 });
+    $('it-nocoord').textContent = no ? 'ไม่มีพิกัด ' + no + ' ใบ (ไม่แสดงบนแผนที่ แต่นับในตาราง)' : '';
+    setTimeout(function () { MAP.invalidateSize(); }, 60);
+  }
+  function stamp() { var g = D && D.generated_at || ''; return g ? (+g.slice(8, 10)) + '/' + (+g.slice(5, 7)) + ' ' + g.slice(11, 16) : ''; }
+  function lineText() {
+    var L = list(), o = ['🚪 Intrusion / Door Alarm · NOR', 'อัปเดต ' + stamp() + ' · ' + L.length + ' ใบ (🚨 Intrusion ' + L.filter(function (t) { return t.kind === 'in'; }).length + ' · 🚪 Door ' + L.filter(function (t) { return t.kind === 'dr'; }).length + ')'], lp = '', ld = '';
+    L.forEach(function (t) {
+      if (t.prov !== lp) { lp = t.prov; ld = ''; o.push('', '━━ ' + t.prov + ' · ' + L.filter(function (x) { return x.prov === t.prov; }).length + ' ใบ ━━'); }
+      if (t.dist !== ld) { ld = t.dist; o.push('📍 อ.' + t.dist); }
+      o.push((t.kind === 'in' ? '🚨 ' : '🚪 ') + (t.ci || '-') + ' · ' + t.id, '     เปิด ' + t.created + ' (' + age(t.age) + ') · ' + t.ows + (t.team ? ' · ' + t.team : ''));
+    });
+    return o.join('\n');
+  }
+  function flash(b, txt) { var o = b.textContent; b.textContent = txt; setTimeout(function () { b.textContent = o; }, 1600); }
+  function copyText(text, b) {
+    var ok = function () { flash(b, '✓ คัดลอกแล้ว'); };
+    var fb = function () { var ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { } ta.remove(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, fb); else fb();
+  }
+  function image() {
+    var L = list(), rows = [], lp = '', ld = '';
+    L.forEach(function (t) { if (t.prov !== lp) { lp = t.prov; ld = ''; rows.push(['h', t.prov, L.filter(function (x) { return x.prov === t.prov; })]); } if (t.dist !== ld) { ld = t.dist; rows.push(['d', t.dist]); } rows.push(['t', t]); });
+    var W = 1000, H = 160 + rows.reduce(function (a, r) { return a + (r[0] === 'h' ? 36 : r[0] === 'd' ? 24 : 32); }, 0) + 24, F2 = '"Segoe UI",Tahoma,sans-serif';
+    var cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H * 2; var g = cv.getContext('2d'); g.scale(2, 2);
+    var tx = function (s, x, y, f, c, al) { g.font = f + ' ' + F2; g.fillStyle = c; g.textAlign = al || 'left'; g.fillText(s, x, y); };
+    g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); var gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#1c1917'); gr.addColorStop(1, '#9a3412'); g.fillStyle = gr; g.fillRect(0, 0, W, 72);
+    tx('🚪 Intrusion / Door Alarm · NOR', 20, 38, '700 24px', '#fff'); tx('อัปเดต ' + stamp() + ' · NOR1 + NOR2 · เรียงจังหวัด → อำเภอ', 20, 60, '13px', '#fde7d6');
+    [['ทั้งหมด', L.length, '#44403c'], ['🚨 Intrusion', L.filter(function (t) { return t.kind === 'in'; }).length, '#b91c1c'], ['🚪 Door', L.filter(function (t) { return t.kind === 'dr'; }).length, '#c2410c'], ['❌ ยังไม่มี Action', L.filter(isNA).length, '#E24B4A']].forEach(function (k, i) {
+      var X = 20 + i * 242; g.fillStyle = '#f4f7fb'; g.fillRect(X, 84, 230, 56); g.fillStyle = k[2]; g.fillRect(X, 84, 4, 56); tx(k[0], X + 14, 103, '12px', '#7d8a9b'); tx(String(k[1]), X + 14, 131, '800 24px', k[2]); });
+    var y = 156;
+    rows.forEach(function (r) {
+      if (r[0] === 'h') { g.fillStyle = '#fff1e6'; g.fillRect(20, y, W - 40, 30); tx('📍 ' + r[1] + ' · ' + r[2].length + ' ใบ  (🚨 ' + r[2].filter(function (x) { return x.kind === 'in'; }).length + ' · 🚪 ' + r[2].filter(function (x) { return x.kind === 'dr'; }).length + ')', 30, y + 20, '800 14px', '#9a3412'); y += 36; return; }
+      if (r[0] === 'd') { tx('อ.' + r[1], 34, y + 16, '700 12.5px', '#4a5869'); y += 24; return; }
+      var t = r[1]; g.fillStyle = t.kind === 'in' ? '#dc2626' : '#f97316'; g.beginPath(); g.arc(52, y + 11, 6, 0, 7); g.fill();
+      tx((t.ci || '-'), 66, y + 15, '700 13px', '#16202c'); tx(t.id, 200, y + 15, '12px', '#4a5869'); tx('เปิด ' + t.created.slice(5) + ' (' + age(t.age) + ')', 360, y + 15, '12px', t.age > 3 ? '#b91c1c' : '#4a5869');
+      var c = MS[t.ows] || '#64748b'; g.fillStyle = c; g.fillRect(570, y + 1, 200, 20); tx(t.ows, 578, y + 15, '700 11px', '#fff'); tx(t.team || '', 780, y + 15, '11px', '#7d8a9b'); y += 32;
+    });
+    return cv;
+  }
+  function copyImage(b) {
+    var cv = image();
+    cv.toBlob(function (blob) {
+      if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).then(function () { flash(b, '✓ คัดลอกภาพแล้ว'); }, function () { dl(blob, b); });
+      else dl(blob, b);
+    }, 'image/png');
+  }
+  function dl(blob, b) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Intrusion_' + (D && D.generated_at || '').replace(/[: ]/g, '') + '.png'; document.body.appendChild(a); a.click(); a.remove(); flash(b, '⬇ ดาวน์โหลดภาพแล้ว'); }
+  function exportXls() {
+    var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    var out = [['TICKETID', 'ประเภท', 'Severity', 'Priority', 'Region', 'จังหวัด', 'District', 'CINAME', 'SUBJECT', 'Create Time', 'เปิดมาแล้ว (วัน)', 'สถานะ OWS', 'ทีม'].map(q).join(',')].concat(list().map(function (t) { return [t.id, t.kind === 'in' ? 'Intrusion' : 'Door', t.sev, t.pr, t.rg, t.prov, t.dist, t.ci, t.subj, t.created, t.age, t.ows, t.team].map(q).join(','); }));
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'Intrusion_Door_NOR.csv'; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function load(fresh) {
+    return fetch('/api/intrusion' + (fresh ? '?fresh=1' : '')).then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || r.status); return j; }); })
+      .then(function (j) { D = j; T = j.tickets || []; $('it-err').innerHTML = ''; $('it-sub').textContent = 'GGS Pending · อัปเดต ' + stamp() + ' · SUBJECT มี "Intrusion" หรือ "Door" · NOR1 + NOR2' + (j.mateline_ok ? '' : ' · ⚠ อ่านชีต OWS ไม่ได้'); render(); })
+      .catch(function (e) { $('it-err').innerHTML = '<div class="it-err">โหลดข้อมูลไม่สำเร็จ: ' + esc(e.message) + '</div>'; render(); });
+  }
+  document.addEventListener('click', function (e) {
+    var pg = $('page-intrusion'); if (!pg || !pg.contains(e.target)) return;
+    var f = e.target.closest('[data-it-f]'); if (f) { F[f.dataset.itF] = f.dataset.v; render(); return; }
+    var p = e.target.closest('[data-it-pv]'); if (p) { F.pv = F.pv === p.dataset.itPv ? '' : p.dataset.itPv; F.dt = ''; render(); return; }
+    var d = e.target.closest('[data-it-dt]'); if (d) { F.dt = F.dt === d.dataset.itDt ? '' : d.dataset.itDt; F.pv = ''; render(); return; }
+    if (e.target.id === 'it-cpl') copyText(lineText(), e.target);
+    if (e.target.id === 'it-cpi') copyImage(e.target);
+    if (e.target.id === 'it-xls') exportXls();
+    if (e.target.id === 'it-rf') load(true);
+  });
+  window.initIntrusionTab = function () {
+    load(false);
+    if (!timer) timer = setInterval(function () { var pg = $('page-intrusion'); if (pg && pg.classList.contains('active')) load(false); }, 120000);
+    if (MAP) setTimeout(function () { MAP.invalidateSize(); }, 100);
+  };
+  window.__itLineText = lineText;
+})();
+// ===== INTRUSION / DOOR ALARM (end) =====
+
 </script>
 <script>
 // Oncall Team: ⛶ เต็มจอ - page overlay (always works) + the browser's real full screen when allowed (hides tabs/address bar).
