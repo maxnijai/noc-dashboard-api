@@ -2777,7 +2777,7 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
       #page-intrusion .it-err { background:var(--red-bg); color:var(--red); border-radius:8px; padding:10px 14px; }
       .it-pin { width:24px; height:30px; } .it-pin b { position:absolute; left:0; top:4px; width:24px; text-align:center; color:#fff; font:800 10px/1 sans-serif; }
     </style>
-    <div class="it-hero"><div><h2>🚪 Intrusion / Door Alarm · NOR</h2><div class="s" id="it-sub">GGS Pending · SUBJECT มี "Intrusion" หรือ "Door" · NOR1 + NOR2 · กำลังโหลด...</div></div>
+    <div class="it-hero"><div><h2>🚪 Intrusion / Door Alarm · NOR</h2><div class="s" id="it-sub">GGS Pending · SUBJECT มี "Intrusion" หรือ "Door" (ไม่นับ OUTDOOR) · NOR1 + NOR2 · กำลังโหลด...</div></div>
       <div class="it-btns"><button type="button" id="it-cpl">📋 Copy ส่ง LINE</button><button type="button" id="it-cpi">🖼 Copy ภาพ</button><button type="button" id="it-xls">⬇ Export Excel</button><button type="button" id="it-rf">⟳ Refresh</button></div></div>
     <div id="it-err"></div>
     <div class="it-kpis" id="it-kpi"></div>
@@ -2787,7 +2787,7 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
       <div class="it-p"><h3>🏘️ อำเภอที่เกิดมากสุด <span>คลิกเพื่อกรอง</span></h3><div id="it-dt"></div></div>
     </div>
     <div class="it-flt" id="it-flt"></div>
-    <div class="it-tw"><table><thead><tr><th>TICKETID</th><th>ประเภท</th><th>Severity</th><th>Priority</th><th>Region</th><th>จังหวัด</th><th>District</th><th>CINAME</th><th>SUBJECT</th><th>Create Time</th><th>เปิดมาแล้ว</th><th>สถานะ OWS</th><th>ทีม</th></tr></thead><tbody id="it-tb"></tbody></table></div>
+    <div class="it-tw"><table><thead><tr><th>TICKETID</th><th>ประเภท</th><th>Severity</th><th>Priority</th><th>Region</th><th>จังหวัด</th><th>District</th><th>CINAME</th><th>SUBJECT</th><th>Create Time</th><th>Insert Time (GGS)</th><th>เปิดมาแล้ว</th><th>สถานะ OWS</th><th>ทีม</th></tr></thead><tbody id="it-tb"></tbody></table></div>
   </div>
 
   <div class="page" id="page-loykrathong">
@@ -20830,7 +20830,8 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   var PRC = { P0: '#B23A3A', P1: '#d97706', P2: '#2563eb', P3: '#64748b' };
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function hl(s) { return esc(s).replace(/(intrusion|door)/ig, '<mark>$1</mark>'); }
+  function hl(s) { return esc(s).replace(/(intrusion|door)/ig, function (m, w, i, all) { return /out$/i.test(all.slice(Math.max(0, i - 3), i)) ? m : '<mark>' + m + '</mark>'; }); }
+  function ggs() { var g = D && D.insert_time || ''; var m = String(g).match(/(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/) || String(g).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}:\d{2})/); if (!m) return g || '-'; return m[1].length === 4 ? (+m[3]) + '/' + (+m[2]) + ' ' + m[4] : (+m[1]) + '/' + (+m[2]) + ' ' + m[4]; }
   function age(d) { return d == null ? '-' : d < 1 ? Math.max(0, Math.round(d * 24)) + ' ชม.' : d.toFixed(1) + ' วัน'; }
   function isNA(t) { return /^Wait Action|Back Date|^\(ไม่พบ/.test(t.ows); }
   function list() { return T.filter(function (t) { return (F.t === 'ALL' || t.kind === F.t) && (F.rg === 'ALL' || t.rg === F.rg) && (!F.pv || t.prov === F.pv) && (!F.dt || t.prov + '|' + t.dist === F.dt); }); }
@@ -20854,9 +20855,9 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var lp = '';
     $('it-tb').innerHTML = L.length ? L.map(function (t) {
       var h = '';
-      if (t.prov !== lp) { lp = t.prov; var n = L.filter(function (x) { return x.prov === t.prov; }); h = '<tr class="it-prow"><td colspan="13">📍 ' + esc(t.prov) + ' · ' + n.length + ' ใบ (🚨 ' + n.filter(function (x) { return x.kind === 'in'; }).length + ' · 🚪 ' + n.filter(function (x) { return x.kind === 'dr'; }).length + ')</td></tr>'; }
-      return h + '<tr><td class="m" style="white-space:nowrap"><b>' + esc(t.id) + '</b></td><td><span class="it-tg ' + t.kind + '">' + (t.kind === 'in' ? '🚨 Intrusion' : '🚪 Door') + '</span></td><td>' + esc(t.sev) + '</td><td><span class="it-ms" style="background:' + (PRC[t.pr] || '#64748b') + '">' + esc(t.pr) + '</span></td><td>' + esc(t.rg) + '</td><td><b>' + esc(t.prov) + '</b></td><td>' + esc(t.dist) + '</td><td class="m">' + esc(t.ci) + '</td><td style="min-width:300px;max-width:420px">' + hl(t.subj) + '</td><td style="white-space:nowrap">' + esc(t.created) + '</td><td style="white-space:nowrap;' + (t.age > 3 ? 'color:#b91c1c;font-weight:700' : '') + '">' + age(t.age) + '</td><td><span class="it-ms" style="background:' + (MS[t.ows] || '#64748b') + '">' + esc(t.ows) + '</span></td><td class="it-sub">' + esc(t.team || '-') + '</td></tr>';
-    }).join('') : '<tr><td colspan="13" style="text-align:center;padding:24px;color:var(--text3)">' + (D ? 'ไม่มี Ticket Intrusion / Door' : 'กำลังโหลด...') + '</td></tr>';
+      if (t.prov !== lp) { lp = t.prov; var n = L.filter(function (x) { return x.prov === t.prov; }); h = '<tr class="it-prow"><td colspan="14">📍 ' + esc(t.prov) + ' · ' + n.length + ' ใบ (🚨 ' + n.filter(function (x) { return x.kind === 'in'; }).length + ' · 🚪 ' + n.filter(function (x) { return x.kind === 'dr'; }).length + ')</td></tr>'; }
+      return h + '<tr><td class="m" style="white-space:nowrap"><b>' + esc(t.id) + '</b></td><td><span class="it-tg ' + t.kind + '">' + (t.kind === 'in' ? '🚨 Intrusion' : '🚪 Door') + '</span></td><td>' + esc(t.sev) + '</td><td><span class="it-ms" style="background:' + (PRC[t.pr] || '#64748b') + '">' + esc(t.pr) + '</span></td><td>' + esc(t.rg) + '</td><td><b>' + esc(t.prov) + '</b></td><td>' + esc(t.dist) + '</td><td class="m">' + esc(t.ci) + '</td><td style="min-width:300px;max-width:420px">' + hl(t.subj) + '</td><td style="white-space:nowrap">' + esc(t.created) + '</td><td class="it-sub" style="white-space:nowrap">' + esc(t.ins || '-') + '</td><td style="white-space:nowrap;' + (t.age > 3 ? 'color:#b91c1c;font-weight:700' : '') + '">' + age(t.age) + '</td><td><span class="it-ms" style="background:' + (MS[t.ows] || '#64748b') + '">' + esc(t.ows) + '</span></td><td class="it-sub">' + esc(t.team || '-') + '</td></tr>';
+    }).join('') : '<tr><td colspan="14" style="text-align:center;padding:24px;color:var(--text3)">' + (D ? 'ไม่มี Ticket Intrusion / Door' : 'กำลังโหลด...') + '</td></tr>';
     drawMap(L);
   }
   function drawMap(L) {
@@ -20881,7 +20882,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   function stKey(o) { o = String(o || ''); return /^Wait Action|Back Date/.test(o) ? 'wait' : /^Departed/.test(o) ? 'dep' : /^Arrived/.test(o) ? 'arr' : /^(Completed|Closed)/.test(o) ? 'done' : o.indexOf('⏳') === 0 ? 'wc' : o.indexOf('🆕') === 0 ? 'nw' : 'nf'; }
   function stCnt(L) { var c = {}; L.forEach(function (t) { var k = stKey(t.ows); c[k] = (c[k] || 0) + 1; }); return STK.filter(function (k) { return c[k]; }).map(function (k) { return STI[k][0] + c[k]; }).join(' '); }
   function lineText() {
-    var L = list(), o = ['🚪 Intrusion / Door Alarm · NOR', 'อัปเดต ' + stamp() + ' · ' + L.length + ' ใบ (🚨 Intrusion ' + L.filter(function (t) { return t.kind === 'in'; }).length + ' · 🚪 Door ' + L.filter(function (t) { return t.kind === 'dr'; }).length + ')'], lp = '', ld = '';
+    var L = list(), o = ['🚪 Intrusion / Door Alarm · NOR', 'ข้อมูล GGS ' + ggs() + ' · ' + L.length + ' ใบ (🚨 Intrusion ' + L.filter(function (t) { return t.kind === 'in'; }).length + ' · 🚪 Door ' + L.filter(function (t) { return t.kind === 'dr'; }).length + ')'], lp = '', ld = '';
     if (L.length) o.push('สถานะ: ' + stCnt(L), STK.slice(0, 5).map(function (k) { return STI[k][0] + ' ' + STI[k][1]; }).join(' · '));
     L.forEach(function (t) {
       if (t.prov !== lp) { lp = t.prov; ld = ''; var pl = L.filter(function (x) { return x.prov === t.prov; }); o.push('', '━━ ' + t.prov + ' · ' + pl.length + ' ใบ · ' + stCnt(pl) + ' ━━'); }
@@ -20904,7 +20905,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H * 2; var g = cv.getContext('2d'); g.scale(2, 2);
     var tx = function (s, x, y, f, c, al) { g.font = f + ' ' + F2; g.fillStyle = c; g.textAlign = al || 'left'; g.fillText(s, x, y); };
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); var gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, '#1c1917'); gr.addColorStop(1, '#9a3412'); g.fillStyle = gr; g.fillRect(0, 0, W, 72);
-    tx('🚪 Intrusion / Door Alarm · NOR', 20, 38, '700 24px', '#fff'); tx('อัปเดต ' + stamp() + ' · NOR1 + NOR2 · เรียงจังหวัด → อำเภอ', 20, 60, '13px', '#fde7d6');
+    tx('🚪 Intrusion / Door Alarm · NOR', 20, 38, '700 24px', '#fff'); tx('ข้อมูล GGS ' + ggs() + ' · ดึง ' + stamp() + ' · NOR1 + NOR2 · เรียงจังหวัด → อำเภอ', 20, 60, '13px', '#fde7d6');
     [['ทั้งหมด', L.length, '#44403c'], ['🚨 Intrusion', L.filter(function (t) { return t.kind === 'in'; }).length, '#b91c1c'], ['🚪 Door', L.filter(function (t) { return t.kind === 'dr'; }).length, '#c2410c'], ['❌ ยังไม่มี Action', L.filter(isNA).length, '#E24B4A']].forEach(function (k, i) {
       var X = 20 + i * 242; g.fillStyle = '#f4f7fb'; g.fillRect(X, 84, 230, 56); g.fillStyle = k[2]; g.fillRect(X, 84, 4, 56); tx(k[0], X + 14, 103, '12px', '#7d8a9b'); tx(String(k[1]), X + 14, 131, '800 24px', k[2]); });
     var y = 156;
@@ -20927,12 +20928,12 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   function dl(blob, b) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Intrusion_' + (D && D.generated_at || '').replace(/[: ]/g, '') + '.png'; document.body.appendChild(a); a.click(); a.remove(); flash(b, '⬇ ดาวน์โหลดภาพแล้ว'); }
   function exportXls() {
     var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
-    var out = [['TICKETID', 'ประเภท', 'Severity', 'Priority', 'Region', 'จังหวัด', 'District', 'CINAME', 'SUBJECT', 'Create Time', 'เปิดมาแล้ว (วัน)', 'สถานะ OWS', 'ทีม'].map(q).join(',')].concat(list().map(function (t) { return [t.id, t.kind === 'in' ? 'Intrusion' : 'Door', t.sev, t.pr, t.rg, t.prov, t.dist, t.ci, t.subj, t.created, t.age, t.ows, t.team].map(q).join(','); }));
+    var out = [['TICKETID', 'ประเภท', 'Severity', 'Priority', 'Region', 'จังหวัด', 'District', 'CINAME', 'SUBJECT', 'Create Time', 'Insert Time (GGS)', 'เปิดมาแล้ว (วัน)', 'สถานะ OWS', 'ทีม'].map(q).join(',')].concat(list().map(function (t) { return [t.id, t.kind === 'in' ? 'Intrusion' : 'Door', t.sev, t.pr, t.rg, t.prov, t.dist, t.ci, t.subj, t.created, t.ins, t.age, t.ows, t.team].map(q).join(','); }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\n')], { type: 'text/csv;charset=utf-8' })); a.download = 'Intrusion_Door_NOR.csv'; document.body.appendChild(a); a.click(); a.remove();
   }
   function load(fresh) {
     return fetch('/api/intrusion' + (fresh ? '?fresh=1' : '')).then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || r.status); return j; }); })
-      .then(function (j) { D = j; T = j.tickets || []; $('it-err').innerHTML = ''; $('it-sub').textContent = 'GGS Pending · อัปเดต ' + stamp() + ' · SUBJECT มี "Intrusion" หรือ "Door" · NOR1 + NOR2' + (j.mateline_ok ? '' : ' · ⚠ อ่านชีต OWS ไม่ได้'); render(); })
+      .then(function (j) { D = j; T = j.tickets || []; $('it-err').innerHTML = ''; $('it-sub').textContent = 'GGS Pending · ข้อมูล GGS (insert_time) ' + ggs() + ' · ดึงล่าสุด ' + stamp() + ' · SUBJECT มี "Intrusion" หรือ "Door" (ไม่นับ OUTDOOR) · NOR1 + NOR2' + (j.mateline_ok ? '' : ' · ⚠ อ่านชีต OWS ไม่ได้'); render(); })
       .catch(function (e) { $('it-err').innerHTML = '<div class="it-err">โหลดข้อมูลไม่สำเร็จ: ' + esc(e.message) + '</div>'; render(); });
   }
   document.addEventListener('click', function (e) {
