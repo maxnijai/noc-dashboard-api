@@ -42,6 +42,7 @@ import cm_summary_log
 import historical_closed_ticket
 import sa2_risk
 import sa2_risk_live
+import pm_nodeb
 import ofc_monitor
 import site_capacity
 import coverage_test
@@ -3141,6 +3142,44 @@ def api_sa2_risk_export():
         return jsonify({'error': str(e)}), 400
     except Exception as e:
         log.exception("sa2-risk export failed")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/pm-nodeb/index')
+def api_pm_nodeb_index():
+    """SiteIDs that have PM NodeB results (for the 🛠 PM buttons) + last import info."""
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        return jsonify(pm_nodeb.index(gs_client))
+    except Exception as e:
+        log.exception("pm-nodeb index failed")
+        return jsonify({'error': str(e), 'sites': []}), 500
+
+@app.route('/api/pm-nodeb/site/<site_id>')
+def api_pm_nodeb_site(site_id):
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        return jsonify(pm_nodeb.site_detail(gs_client, site_id))
+    except Exception as e:
+        log.exception("pm-nodeb site failed")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/api/pm-nodeb/import', methods=['POST'])
+def api_pm_nodeb_import():
+    """Multipart 'file' (.xlsx). ?dry=1 -> check + counts only; ?dry=0 -> save."""
+    f = request.files.get('file')
+    if not f or not f.filename:
+        return jsonify({'error': 'ไม่พบไฟล์'}), 400
+    if not f.filename.lower().endswith(('.xlsx', '.xlsm')):
+        return jsonify({'error': 'รองรับเฉพาะไฟล์ .xlsx'}), 400
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        user = session.get('user_name') or session.get('user_email') or ''
+        res = pm_nodeb.import_file(gs_client, f.read(), f.filename, user, dry_run=request.args.get('dry', '1') != '0')
+        return jsonify(res)
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        log.exception("pm-nodeb import failed")
         return jsonify({'error': str(e)}), 500
 
 @app.route('/api/sa2-risk-live')

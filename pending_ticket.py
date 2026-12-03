@@ -2515,6 +2515,7 @@ def build_p0_aging_detail(gs_client, group, bucket):
                 "na": 1 if st == "wait" else 0,
                 "wc": 1 if st == "wc" else 0,
                 "subj": str(r.get("SUBJECT", "") or "").strip(),
+                "ci": str(r.get("CINAME", "") or "").strip(),
                 "prov": (_extract_region_province(r.get("TRUEOWNERGROUP"))[1] if apply_tog else None) or str(r.get("PROVINCE", "") or "").strip() or "(ไม่ระบุ)",
                 "dist": str(r.get("DISTRICT", "") or "").strip(),
                 "det": str(w.get("detail", "") or "").strip(),
