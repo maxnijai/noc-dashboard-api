@@ -13,7 +13,7 @@ import pending_ticket as pt
 
 log = logging.getLogger(__name__)
 
-SUBJ_RE = re.compile(r"intrusion|door", re.I)
+SUBJ_RE = re.compile(r"intrusion|(?<!out)door", re.I)   # "OUTDOOR" (e.g. OLT OUTDOOR) is not a door alarm
 CACHE_TTL = 60
 _cache = {"data": None, "ts": 0.0}
 _lock = threading.Lock()
@@ -64,11 +64,14 @@ def build(gs_client, use_cache=True):
                 "dist": str(r.get("DISTRICT", "") or "").strip() or "(ไม่ระบุ)",
                 "ci": str(r.get("CINAME", "") or "").strip(), "subj": subj,
                 "created": cd.strftime("%Y-%m-%d %H:%M") if cd else str(r.get("CREATIONDATE", "") or ""),
-                "age": age_d, "ows": status,
+                "age": age_d, "ows": status, "ins": str(r.get("insert_time", "") or "").strip(),
                 "team": ex.get("team") or str(r.get("Tech_Team", "") or "").strip(),
                 "la": pt._dd_coord(r.get("LATITUDE"), 5, 21), "lo": pt._dd_coord(r.get("LONGITUDE"), 97, 106),
             })
         out.sort(key=lambda t: (t["prov"], t["dist"], -(t["age"] or 0)))
-        data = {"generated_at": now_dt.strftime("%Y-%m-%d %H:%M:%S"), "tickets": out, "mateline_ok": bool(ml)}
+        ins = [str(r.get("insert_time", "") or "").strip() for r in rows]
+        ins = [x for x in ins if x]
+        data = {"generated_at": now_dt.strftime("%Y-%m-%d %H:%M:%S"), "tickets": out, "mateline_ok": bool(ml),
+                "insert_time": max(ins, key=lambda x: pt._parse_dt(x) or pt._parse_dt("1900-01-01 00:00")) if ins else ""}
         _cache["data"], _cache["ts"] = data, time.time()
         return data
