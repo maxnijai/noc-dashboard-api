@@ -1125,6 +1125,8 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
       .p0ag-t.clk { cursor:pointer; transition:transform .1s, box-shadow .1s; }
       .p0ag-t.clk:hover { transform:translateY(-2px); box-shadow:0 3px 8px rgba(0,0,0,.14); }
       .p0ag-t [data-p0agp-na]:hover { outline:1px solid #c62828; }
+      .p0ag-t .p0ag-wc { display:block; margin-top:2px; font-size:9.5px; font-weight:800; color:#6d28d9; background:#ede9fe; border-radius:3px; line-height:1.4; }
+      .p0ag-t [data-p0agp-wc]:hover { outline:1px solid #7c3aed; }
       .p0ag-t .p0ag-na.z { color:var(--text3); background:transparent; font-weight:600; opacity:.6; }
       .p0ag-t.sm { min-width:26px; padding:3px 3px 2px; }
       .p0ag-t.sm b { font-size:13.5px; }
@@ -3245,7 +3247,7 @@ async function loadP0SnapshotComparison(prefix) {
         <div style="font-size:12px; color:var(--text2); margin-top:8px; display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
           <span style="white-space:nowrap;">@01:15: <b>${g.snapshot_p0}</b></span>
           <span style="color:${diffColor}; font-weight:700; white-space:nowrap;">${diffArrow} ${diffLabel}</span>
-        </div></div>${p0AgTilesHtml(g.aging_fc, g.current_p0, false, g.aging_fc_wait, g.key)}</div>
+        </div></div>${p0AgTilesHtml(g.aging_fc, g.current_p0, false, g.aging_fc_wait, g.key, g.aging_fc_wc)}</div>
         ${p0Top5Html(g.top_p0, g.current_p0, accent, 'p0', g.key, g.top_p0_aging)}
         <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border2);">
           <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; gap:6px;">
@@ -3378,16 +3380,16 @@ window.p0SiteTypeLabel = function (k) { const t = window.P0_SITE_TYPES.find(x =>
 let P0ST = { sel: '' };
 // ===== P0 AGING TILE POPUP (begin) - click a number -> tickets of that bucket; click ❌ -> only no-action =====
 const P0AGP = { g: '', b: 0, only: false, data: null, ts: 0, key: '' };
-const P0AGP_MS = { 'Wait Action': '#E24B4A', '(ไม่พบใน MatelineX)': '#94a3b8', 'Departed': '#3b82f6', 'Arrived': '#e08a1e', 'Completed': '#3f9142', 'Closed': '#64748b' };
+const P0AGP_MS = { '⏳ คาดว่า Waiting Closed': '#7c3aed', '🆕 เพิ่งเปิด · รอเข้า MatelineX': '#3b82f6', 'Wait Action': '#E24B4A', '(ไม่พบใน MatelineX)': '#94a3b8', 'Departed': '#3b82f6', 'Arrived': '#e08a1e', 'Completed': '#3f9142', 'Closed': '#64748b' };
 function p0agpEsc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
-function p0agpRows() { const T = (P0AGP.data && P0AGP.data.tickets) || [], ov = t => (t.over_now != null ? t.over_now : t.over != null ? t.over : -1e9); return (P0AGP.only ? T.filter(t => t.na) : T.slice()).sort((a, b) => ov(b) - ov(a)); }   // Over SLA, most first
+function p0agpRows() { const T = (P0AGP.data && P0AGP.data.tickets) || [], ov = t => (t.over_now != null ? t.over_now : t.over != null ? t.over : -1e9); return (P0AGP.only === 'wc' ? T.filter(t => t.wc) : P0AGP.only ? T.filter(t => t.na) : T.slice()).sort((a, b) => ov(b) - ov(a)); }   // Over SLA, most first
 function p0agpOv() {
   let ov = document.getElementById('p0agp-ov');
   if (ov) return ov;
   ov = document.createElement('div'); ov.id = 'p0agp-ov';
   ov.addEventListener('click', e => {
     if (e.target === ov || e.target.closest('[data-p0agp-x]')) { ov.style.display = 'none'; return; }
-    const o = e.target.closest('[data-p0agp-o]'); if (o) { P0AGP.only = o.dataset.p0agpO === '1'; p0agpRender(); return; }
+    const o = e.target.closest('[data-p0agp-o]'); if (o) { P0AGP.only = o.dataset.p0agpO === 'wc' ? 'wc' : o.dataset.p0agpO === '1'; p0agpRender(); return; }
     if (e.target.closest('[data-p0agp-line]')) { p0agpLine(e.target.closest('[data-p0agp-line]')); return; }
     if (e.target.closest('[data-p0agp-csv]')) { p0agpCsv(); return; }
   });
@@ -3397,10 +3399,10 @@ function p0agpOv() {
 }
 function p0agpTitle() { return P0AGP.g === 'ALL' ? 'TOTAL P0' : ((window.P0_CARD_NAME || {})[P0AGP.g] || P0AGP.g); }
 function p0agpRender() {
-  const ov = p0agpOv(), b = P0AGP.b, all = (P0AGP.data && P0AGP.data.tickets) || [], na = all.filter(t => t.na).length, rows = p0agpRows();
+  const ov = p0agpOv(), b = P0AGP.b, all = (P0AGP.data && P0AGP.data.tickets) || [], na = all.filter(t => t.na).length, wcn = all.filter(t => t.wc).length, rows = p0agpRows();
   const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-  const head = `<div class="p0agp-h"><h2>${p0agpEsc(p0agpTitle())} · P0</h2><span class="p0agp-pill" style="--k:${P0AG_COL[b]}">${P0AG_FULL[b]} @01:15</span><span class="p0agp-sub">${P0AGP.only ? na + ' จาก ' + all.length + ' ใบ' : all.length + ' ใบ'}</span><span style="flex:1"></span>
-    <span class="p0agp-seg"><button type="button" class="all${P0AGP.only ? '' : ' on'}" data-p0agp-o="0">ทั้งหมด ${all.length}</button><button type="button" class="${P0AGP.only ? 'on' : ''}" data-p0agp-o="1">❌ ยังไม่มี Action ${na}</button></span>
+  const head = `<div class="p0agp-h"><h2>${p0agpEsc(p0agpTitle())} · P0</h2><span class="p0agp-pill" style="--k:${P0AG_COL[b]}">${P0AG_FULL[b]} @01:15</span><span class="p0agp-sub">${P0AGP.only ? rows.length + ' จาก ' + all.length + ' ใบ' : all.length + ' ใบ'}</span><span style="flex:1"></span>
+    <span class="p0agp-seg"><button type="button" class="all${P0AGP.only ? '' : ' on'}" data-p0agp-o="0">ทั้งหมด ${all.length}</button><button type="button" class="${P0AGP.only === true ? 'on' : ''}" data-p0agp-o="1">❌ ยังไม่มี Action ${na}</button>${wcn ? `<button type="button" class="wc${P0AGP.only === 'wc' ? ' on' : ''}" data-p0agp-o="wc">⏳ คาดว่า Waiting Closed ${wcn}</button>` : ''}</span>
     <button type="button" class="p0agp-btn" data-p0agp-line="1">📋 Copy ส่ง LINE</button><button type="button" class="p0agp-btn" data-p0agp-csv="1">⬇ CSV</button><button type="button" class="p0agp-x" data-p0agp-x="1" title="ปิด">✕</button></div>`;
   let body;
   if (!P0AGP.data) body = '<div class="p0agp-msg">กำลังโหลด…</div>';
@@ -3415,7 +3417,7 @@ function p0agpRender() {
   ov.style.display = 'flex';
 }
 async function p0agpOpen(g, b, only) {
-  Object.assign(P0AGP, { g, b: +b, only: !!only });
+  Object.assign(P0AGP, { g, b: +b, only: only === 'wc' ? 'wc' : !!only });
   const key = g + ':' + b;
   if (P0AGP.key !== key || Date.now() - P0AGP.ts > 60000) { P0AGP.data = null; P0AGP.key = key; }
   p0agpRender();
@@ -3431,10 +3433,10 @@ function p0agpLine(btn) {
   const rows = p0agpRows(); if (!rows.length) return;
   const now = new Date(Date.now() + 7 * 3600e3), hm = now.toISOString().slice(11, 16);
   const by = {}; rows.forEach(t => { const k = t.prov + (t.dist ? ' / อ.' + t.dist : ''); (by[k] = by[k] || []).push(t); });
-  const L = [`📌 ${p0agpTitle()} · P0 · ${P0AG_FULL[P0AGP.b]} @01:15${P0AGP.only ? ' · ❌ ยังไม่มี Action' : ''}`, `อัปเดต ${now.getUTCDate()}/${now.getUTCMonth() + 1} ${hm} น. · ${rows.length} ใบ`];
+  const L = [`📌 ${p0agpTitle()} · P0 · ${P0AG_FULL[P0AGP.b]} @01:15${P0AGP.only === 'wc' ? ' · ⏳ คาดว่า Waiting Closed' : P0AGP.only ? ' · ❌ ยังไม่มี Action' : ''}`, `อัปเดต ${now.getUTCDate()}/${now.getUTCMonth() + 1} ${hm} น. · ${rows.length} ใบ`];
   Object.keys(by).sort((a, b) => a.localeCompare(b, 'th')).forEach(k => {
     L.push('', `📍 ${k} (${by[k].length})`);
-    by[k].forEach((t, i) => L.push(`${i + 1}. ${t.id} · ${t.na ? '❌' : '✅'} ${t.ms}${t.over_now != null && t.over_now >= 0 ? ' · เกิน ' + t.over_now.toFixed(1) + ' วัน' : ''} · ${t.subj}${t.plan ? ' · Plan ' + t.plan : ''}`));
+    by[k].forEach((t, i) => L.push(`${i + 1}. ${t.id} · ${t.na ? '❌ ' : t.wc ? '' : '✅ '}${t.ms}${t.over_now != null && t.over_now >= 0 ? ' · เกิน ' + t.over_now.toFixed(1) + ' วัน' : ''} · ${t.subj}${t.plan ? ' · Plan ' + t.plan : ''}`));
   });
   const text = L.join('\n'), ok = () => { const o = btn.textContent; btn.textContent = '✓ คัดลอกแล้ว'; setTimeout(() => { btn.textContent = o; }, 1500); };
   const fb = () => { const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { } ta.remove(); };
@@ -3445,13 +3447,13 @@ function p0agpCsv() {
   const out = [['Group', 'TICKETID', 'Mateline Status', 'SUBJECT', 'Province', 'District', 'รายละเอียด', 'Plan Closed Date', 'Over SLA ตอนนี้ (วัน)', 'Over SLA @01:15 (วัน)'].map(q).join(',')]
     .concat(p0agpRows().map(t => [t.g, t.id, t.ms, t.subj, t.prov, t.dist, t.det, t.plan, t.over_now, t.over].map(q).join(',')));
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + out.join('\n')], { type: 'text/csv;charset=utf-8' }));
-  a.download = 'P0_' + P0AGP.g + '_' + P0AG_LBL[P0AGP.b].replace(/[<>]/g, m => m === '<' ? 'lt' : 'gt') + (P0AGP.only ? '_noaction' : '') + '.csv';
+  a.download = 'P0_' + P0AGP.g + '_' + P0AG_LBL[P0AGP.b].replace(/[<>]/g, m => m === '<' ? 'lt' : 'gt') + (P0AGP.only === 'wc' ? '_waitingclosed' : P0AGP.only ? '_noaction' : '') + '.csv';
   document.body.appendChild(a); a.click(); a.remove();
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-p0agp-g]'); if (!t) return;
   e.stopPropagation();
-  p0agpOpen(t.dataset.p0agpG, t.dataset.p0agpB, !!e.target.closest('[data-p0agp-na]'));
+  p0agpOpen(t.dataset.p0agpG, t.dataset.p0agpB, e.target.closest('[data-p0agp-wc]') ? 'wc' : !!e.target.closest('[data-p0agp-na]'));
 }, true);
 (function () {
   const st = document.createElement('style');
@@ -3460,7 +3462,7 @@ document.addEventListener('click', e => {
     '.p0agp-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 16px;border-bottom:1px solid var(--border)}.p0agp-h h2{margin:0;font-size:15px}' +
     '.p0agp-pill{font-size:11px;font-weight:800;border-radius:999px;padding:2px 10px;background:color-mix(in srgb,var(--k) 35%,var(--bg2));border:1px solid var(--k)}.p0agp-sub{color:var(--text3);font-size:12px}' +
     '.p0agp-seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;overflow:hidden}.p0agp-seg button{border:0;background:var(--bg2);font:inherit;font-size:12px;padding:4px 12px;cursor:pointer;color:var(--text2)}' +
-    '.p0agp-seg button.on{background:#c62828;color:#fff;font-weight:700}.p0agp-seg button.on.all{background:#1f6feb}' +
+    '.p0agp-seg button.on{background:#c62828;color:#fff;font-weight:700}.p0agp-seg button.on.wc{background:#7c3aed}.p0agp-seg button.on.all{background:#1f6feb}' +
     '.p0agp-btn{border:1px solid var(--border);background:var(--bg3);border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer;color:var(--text)}.p0agp-x{border:0;background:transparent;font-size:18px;color:var(--text3);cursor:pointer}' +
     '.p0agp-tw{overflow:auto;max-height:65vh}.p0agp-tw table{border-collapse:collapse;width:100%;min-width:1180px;font-size:12.5px}' +
     '.p0agp-tw th{position:sticky;top:0;background:var(--bg3);color:var(--text2);font-size:11px;text-transform:uppercase;text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;z-index:1}' +
@@ -3587,9 +3589,9 @@ const MBFP_GROUPS = [
   { n: 3, name: '3) OverSLA : < 7 days', short: '< 7 days', thr: 3, bg: '#fcd9a8', fg: '#7c2d12', bar: '#e08a1e' },
   { n: 4, name: '4) OverSLA : < 3 days', short: '< 3 days', thr: 1, bg: '#fde9b8', fg: '#7a5200', bar: '#c9a400' },
 ];
-const MBFP_ML = [['wait', 'Wait Action', '#fb7185', '#7f1d1d'], ['dep', 'Departed', '#60a5fa', '#10202f'], ['arr', 'Arrived', '#fbbf24', '#10202f'], ['done', 'Completed', '#34d399', '#064e3b'], ['closed', 'Closed', '#94a3b8', '#fff'], ['nf', '(ไม่พบใน MatelineX)', '#cbd5e1', '#334155']];
+const MBFP_ML = [['wait', 'Wait Action', '#fb7185', '#7f1d1d'], ['dep', 'Departed', '#60a5fa', '#10202f'], ['arr', 'Arrived', '#fbbf24', '#10202f'], ['done', 'Completed', '#34d399', '#064e3b'], ['closed', 'Closed', '#94a3b8', '#fff'], ['wc', '⏳ คาดว่า Waiting Closed', '#c4b5fd', '#3b0764'], ['new', '🆕 เพิ่งเปิด', '#93c5fd', '#10202f'], ['nf', '(ไม่พบใน MatelineX)', '#cbd5e1', '#334155']];
 // same statuses as the P0 tab's Mateline Status column; Back Date is merged into Wait Action
-function mbfpMl(t) { const v = String(t.status_mateline || ''); return /Departed/i.test(v) ? 'dep' : /Arrived/i.test(v) ? 'arr' : /Completed/i.test(v) ? 'done' : /Closed/i.test(v) ? 'closed' : (/Wait Action/i.test(v) || /Back Date/i.test(v)) ? 'wait' : 'nf'; }
+function mbfpMl(t) { const v = String(t.status_mateline || ''); return /Waiting Closed/i.test(v) ? 'wc' : /เพิ่งเปิด/.test(v) ? 'new' : /Departed/i.test(v) ? 'dep' : /Arrived/i.test(v) ? 'arr' : /Completed/i.test(v) ? 'done' : /Closed/i.test(v) ? 'closed' : (/Wait Action/i.test(v) || /Back Date/i.test(v)) ? 'wait' : 'nf'; }
 function mbfpBucket(d) { return d > 30 ? 1 : d >= 7 ? 2 : d >= 3 ? 3 : d >= 1 ? 4 : 0; }
 function mbfpFromSheet(s) { const m = /^\s*(\d)\)/.exec(String(s || '')); return m ? +m[1] : 0; }
 function mbfpNextSnap() {
@@ -3725,7 +3727,7 @@ window.mbfpAgingMlHtml = function (all) {
   return `<div><div style="font-weight:700;margin-bottom:6px;font-size:13px;">🛠 Action บน Mateline × กลุ่ม Aging @01:15 <span style="font-weight:400;font-size:12px;color:var(--text3);">(Mateline Status จาก OWS GGS ของวันนี้ · คลิกตัวเลขเพื่อกรองตาราง Detail)</span></div>
     <div style="overflow-x:auto;border:1px solid var(--border);border-radius:6px;"><table style="border-collapse:collapse;width:100%;font-size:12.5px;min-width:980px;"><thead><tr><th style="width:19%;padding:7px 10px;text-align:left;font-size:12px;text-transform:none;background:var(--bg3);color:var(--text2);">กลุ่ม Aging @01:15</th>${th}<th style="padding:7px 10px;text-align:right;font-size:12px;text-transform:none;background:var(--bg3);color:var(--text2);">รวม</th><th style="padding:7px 10px;text-align:right;font-size:12px;text-transform:none;background:var(--bg3);color:var(--text2);white-space:nowrap;">❌ ไม่มี Action</th><th style="padding:7px 10px;text-align:left;font-size:12px;text-transform:none;background:var(--bg3);color:var(--text2);">สัดส่วน</th><th style="padding:7px 10px;text-align:right;font-size:12px;text-transform:none;background:var(--bg3);color:var(--text2);white-space:nowrap;">% มี Action</th></tr></thead><tbody>` +
     MBFP_GROUPS.map(g => row(g.name, M[g.n], X[g.n], g, String(g.n))).join('') + row('รวมทั้งหมด', tot, tx, null, 'all') + `</tbody></table></div>
-    <div style="font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.7;"><b>% มี Action</b> = (Departed + Arrived + Completed + Closed) ÷ ทั้งหมด · แดง &lt; 50% · ส้ม 50–79% · เขียว ≥ 80% · <b>❌ ไม่มี Action</b> = Wait Action (รวม Back Date) + ไม่พบใน MatelineX · <b style="color:#b42318;">▲n</b> = ใบที่จะข้ามเข้ากลุ่มนี้ใหม่และยังไม่มี Action</div></div>`;
+    <div style="font-size:11.5px;color:var(--text3);margin-top:6px;line-height:1.7;"><b>% มี Action</b> = (Departed + Arrived + Completed + Closed) ÷ ทั้งหมด · แดง &lt; 50% · ส้ม 50–79% · เขียว ≥ 80% · <b>❌ ไม่มี Action</b> = Wait Action (รวม Back Date) + ไม่พบใน MatelineX ที่ไม่มี CREATIONDATE · <b>⏳</b> = ไม่พบใน MatelineX และเปิดมาเกิน 1 ชม. (คาดว่า Waiting Closed) · <b>🆕</b> = ไม่พบและเปิดมาไม่เกิน 1 ชม. · ⏳/🆕 ไม่นับเป็น ❌ · <b style="color:#b42318;">▲n</b> = ใบที่จะข้ามเข้ากลุ่มนี้ใหม่และยังไม่มี Action</div></div>`;
 };
 // "Copy ส่ง LINE" for whatever is filtered now - same layout as the NSA3/4 Flag Priority button:
 // title / อัปเดต / 📍 จังหวัด / อ.อำเภอ (n) sorted Thai / "i. Ticket · SA · Site · Subject"
@@ -4244,10 +4246,10 @@ window.P0_CARD_NAME = { MB: 'Mobile SA1-4', FBB: 'Online SA1-4', NW_NSA12: 'NSA1
 const P0AG_LBL = ['>30d', '<30d', '<7d', '<3d', '<1d', 'SLA'];
 const P0AG_FULL = ['เกิน SLA > 30 วัน', 'เกิน SLA < 30 วัน', 'เกิน SLA < 7 วัน', 'เกิน SLA < 3 วัน', 'เกิน SLA < 1 วัน', 'ยังอยู่ใน SLA'];
 const P0AG_COL = ['#8B2E2E', '#F2A6A6', '#F7C99E', '#F5E6A3', '#BFE3BF', '#6FAE6F'];
-function p0AgTilesHtml(arr, total, small, wait, gkey) {
+function p0AgTilesHtml(arr, total, small, wait, gkey, wc) {
   if (!arr || !arr.some(v => v > 0)) return '';
   const clk = gkey && wait;   // P0 tiles open the ticket popup (Total Pending tiles stay static)
-  const tiles = arr.map((v, i) => v > 0 ? `<div class="p0ag-t${i < 2 ? ' hot' : ''}${i === 5 ? ' sla' : ''}${small ? ' sm' : ''}${clk ? ' clk' : ''}"${clk ? ` data-p0agp-g="${gkey}" data-p0agp-b="${i}"` : ''} style="--k:${P0AG_COL[i]}" title="Forecast @01:15 · ${P0AG_FULL[i]}: ${v} ใบ${total ? ' (' + Math.round(v / total * 100) + '%)' : ''}"><b>${v}</b><span>${P0AG_LBL[i]}</span>${wait ? `<span class="p0ag-na${wait[i] ? '' : ' z'}"${clk && wait[i] ? ` data-p0agp-na="1"` : ''} title="ยังไม่มี Action วันนี้ (Mateline): ${wait[i]} ใบ${clk && wait[i] ? ' · คลิกดูรายใบ' : ''}">❌${wait[i]}</span>` : ''}</div>` : '').join('');
+  const tiles = arr.map((v, i) => v > 0 ? `<div class="p0ag-t${i < 2 ? ' hot' : ''}${i === 5 ? ' sla' : ''}${small ? ' sm' : ''}${clk ? ' clk' : ''}"${clk ? ` data-p0agp-g="${gkey}" data-p0agp-b="${i}"` : ''} style="--k:${P0AG_COL[i]}" title="Forecast @01:15 · ${P0AG_FULL[i]}: ${v} ใบ${total ? ' (' + Math.round(v / total * 100) + '%)' : ''}"><b>${v}</b><span>${P0AG_LBL[i]}</span>${wait ? `<span class="p0ag-na${wait[i] ? '' : ' z'}"${clk && wait[i] ? ` data-p0agp-na="1"` : ''} title="ยังไม่มี Action วันนี้ (Mateline): ${wait[i]} ใบ${clk && wait[i] ? ' · คลิกดูรายใบ' : ''}">❌${wait[i]}</span>` : ''}${wc && wc[i] ? `<span class="p0ag-wc"${clk ? ' data-p0agp-wc="1"' : ''} title="ไม่พบใน MatelineX และเปิดมาเกิน 1 ชม. (คาดว่า Waiting Closed): ${wc[i]} ใบ · ไม่นับเป็น ❌">⏳${wc[i]}</span>` : ''}</div>` : '').join('');
   return `<div class="p0ag-tiles" style="grid-template-columns:repeat(${arr.filter(v => v > 0).length},minmax(${small ? 26 : 30}px,auto))${small ? ';gap:2px' : ''}">${tiles}</div>`;
 }
 function p0AgBarHtml(arr, n, max) {
@@ -4320,7 +4322,7 @@ window.p0BigTop5Html = function (data) {
 // ============================================================================
 const P0DD = { data: null, promise: null, open: null, hi: null, off: new Set(), lbl: true, map: null, base: null, hiLayer: null, vis: [] };
 const P0DD_GROUPS = { MB: '7.MB with SA1-4', FBB: '4.FBB with SA1-4', NW_NSA12: '3. All NW Incident NSA1-2', NSA34: 'NSA3 / NSA4' };
-const P0DD_STATS = [['wait', 'ยังไม่เดินทาง', '#d64545'], ['dep', 'เดินทางแล้ว', '#2563eb'], ['arr', 'ถึงไซต์แล้ว', '#e08a1e'], ['done', 'Complete', '#3f9142'], ['closed', 'Closed', '#6b7a8d']];
+const P0DD_STATS = [['wait', 'ยังไม่เดินทาง', '#d64545'], ['dep', 'เดินทางแล้ว', '#2563eb'], ['arr', 'ถึงไซต์แล้ว', '#e08a1e'], ['done', 'Complete', '#3f9142'], ['closed', 'Closed', '#6b7a8d'], ['wc', 'คาดว่า Waiting Closed', '#7c3aed'], ['new', 'เพิ่งเปิด (<1 ชม.)', '#60a5fa']];
 const P0DD_ST = Object.fromEntries(P0DD_STATS.map(s => [s[0], s]));
 const P0DD_CLUSTER_ABOVE = 150;   // more visible jobs than this -> grouped into numbered circles
 const P0DD_LABELS_MAX = 120;      // team-name labels only when this few single pins are on the map
@@ -9425,7 +9427,7 @@ function renderPivot(ft) {
     const top5El = document.getElementById('p0-total-top5');
     if (top5El && window.p0BigTop5Html) top5El.innerHTML = window.p0BigTop5Html(data);
     const agEl = document.getElementById('p0-total-agtiles');
-    if (agEl && data) agEl.innerHTML = p0AgTilesHtml(data.overall_aging_fc, data.groups.reduce((s, g) => s + (g.current_p0 || 0), 0), false, data.overall_aging_fc_wait, 'ALL');
+    if (agEl && data) agEl.innerHTML = p0AgTilesHtml(data.overall_aging_fc, data.groups.reduce((s, g) => s + (g.current_p0 || 0), 0), false, data.overall_aging_fc_wait, 'ALL', data.overall_aging_fc_wc);
   };
 
   const REMAINING_HOURS_BUCKET_COLS = [
@@ -9510,7 +9512,7 @@ function renderPivot(ft) {
         <div class="p0ag-numrow" style="margin-top:${cachedSnapshotData && cachedSnapshotData.overall_aging_fc_wait ? 6 : 0}px"><div class="p0ag-left">
         <div class="p0dd-click" data-dd-row="p0" data-dd-g="ALL" data-dd-p="" title="คลิกเพื่อดูแผนที่ + Analysis ทั้งหมด" style="font-size:32px; font-weight:800; line-height:1; color:${totalP0 > 0 ? '#B23A3A' : 'var(--text3)'}; display:inline-block; padding:0 4px; margin-left:-4px;">${totalP0}</div>
         <div id="p0-total-p0-compare">${renderTotalP0CompareInner(cachedSnapshotData)}</div>
-        </div><div id="p0-total-agtiles" style="display:contents">${cachedSnapshotData ? p0AgTilesHtml(cachedSnapshotData.overall_aging_fc, totalP0, false, cachedSnapshotData.overall_aging_fc_wait, 'ALL') : ''}</div></div>
+        </div><div id="p0-total-agtiles" style="display:contents">${cachedSnapshotData ? p0AgTilesHtml(cachedSnapshotData.overall_aging_fc, totalP0, false, cachedSnapshotData.overall_aging_fc_wait, 'ALL', cachedSnapshotData.overall_aging_fc_wc) : ''}</div></div>
         <div id="p0-total-top5">${window.p0BigTop5Html ? window.p0BigTop5Html(cachedSnapshotData) : ''}</div>
         <div style="margin-top:10px; padding-top:10px; border-top:1px dashed var(--border2);">
           <div style="display:flex; align-items:baseline; justify-content:space-between; margin-bottom:6px; gap:6px;">
@@ -9852,10 +9854,10 @@ function renderPivot(ft) {
   // ── P0 LINE report: one click -> summary image + per-ticket text (Bookmark -> Region -> Province) ──
   // Status = the MatelineX status of TODAY (same rule as the Status column): ❌ not departed · 🚗 departed · 🛠️ on site · ✅ done.
   const P0LN_BM = [['7.MB with SA1-4', 'MB WITH SA1-4', '#3b82f6'], ['4.FBB with SA1-4', 'FBB WITH SA1-4 · P0+P1', '#8b5cf6'], ['3. All NW Incident NSA1-2', 'NSA1-2', '#f59e0b'], ['NSA3-4', 'NSA3 / NSA4', '#06b6d4']];
-  const P0LN_ST = { wait: ['❌', 'ยังไม่เดินทาง', '#e5484d'], dep: ['🚗', 'เดินทางแล้ว', '#f59e0b'], arr: ['🛠️', 'ถึงไซต์', '#2f81f7'], done: ['✅', 'Complete', '#16a34a'] };
-  const P0LN_K = ['wait', 'dep', 'arr', 'done'];
-  const P0LN_RANK = { wait: 0, dep: 1, arr: 2, done: 3 };
-  function p0lnStatus(t) { const s = String(t.status_mateline || ''); return /^(Completed|Closed)/i.test(s) ? 'done' : /^Arrived/i.test(s) ? 'arr' : /^Departed/i.test(s) ? 'dep' : 'wait'; }
+  const P0LN_ST = { wait: ['❌', 'ยังไม่เดินทาง', '#e5484d'], dep: ['🚗', 'เดินทางแล้ว', '#f59e0b'], arr: ['🛠️', 'ถึงไซต์', '#2f81f7'], done: ['✅', 'Complete', '#16a34a'], wc: ['⏳', 'คาดว่ารอปิด', '#8b5cf6'] };
+  const P0LN_K = ['wait', 'dep', 'arr', 'done', 'wc'];
+  const P0LN_RANK = { wait: 0, dep: 1, arr: 2, done: 3, wc: 4 };
+  function p0lnStatus(t) { const s = String(t.status_mateline || ''); return /Waiting Closed|เพิ่งเปิด/.test(s) ? 'wc' : /^(Completed|Closed)/i.test(s) ? 'done' : /^Arrived/i.test(s) ? 'arr' : /^Departed/i.test(s) ? 'dep' : 'wait'; }
   function p0lnData() {
     // P0 of every Bookmark + P1 of Online SA1-4 (4.FBB with SA1-4), as the Focus tab already lists them.
     const all = ((lastData && lastData.detail) || []).flatMap(d => d.tickets || []).filter(t => t.priority === 'P0' || (t.priority === 'P1' && /FBB/i.test(String(t.Bookmark || ''))));
@@ -9866,7 +9868,7 @@ function renderPivot(ft) {
       st: p0lnStatus(t), over: t.remaining_hours == null ? null : Math.max(0, Math.round(-t.remaining_hours)), left: t.remaining_hours == null ? null : Math.round(t.remaining_hours),
     }));
   }
-  const p0lnCnt = a => { const c = { wait: 0, dep: 0, arr: 0, done: 0 }; a.forEach(t => c[t.st]++); return c; };
+  const p0lnCnt = a => { const c = { wait: 0, dep: 0, arr: 0, done: 0, wc: 0 }; a.forEach(t => c[t.st]++); return c; };
   const p0lnByPv = a => { const m = {}; a.forEach(t => (m[t.pv] = m[t.pv] || []).push(t)); return m; };
   const p0lnOrdPv = m => Object.keys(m).sort((x, y) => p0lnCnt(m[y]).wait - p0lnCnt(m[x]).wait || m[y].length - m[x].length || x.localeCompare(y, 'th'));
   function p0lnStamp(d) { const p = n => String(n).padStart(2, '0'); return { txt: p(d.getDate()) + '/' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()), file: p(d.getDate()) + p(d.getMonth() + 1) + '_' + p(d.getHours()) + p(d.getMinutes()) }; }
@@ -9881,7 +9883,7 @@ function renderPivot(ft) {
     const bk = b.bk, bt = b.bt, bc = p0lnCnt(bt), open = bt.filter(t => t.st !== 'done'), p1 = bt.filter(t => t.pr === 'P1').length;
     const O = ['🚨 ' + bk[1] + '  ' + now.txt];
     if (!bt.length) { O.push('✅ ไม่มีใบค้าง'); return O.join('\n'); }
-    O.push('รวม ' + bt.length + ' ใบ' + (p1 ? ' (P0 ' + (bt.length - p1) + ' · P1 ' + p1 + ')' : '') + '  ❌' + bc.wait + '  🚗' + bc.dep + '  🛠️' + bc.arr + '  ✅' + bc.done);
+    O.push('รวม ' + bt.length + ' ใบ' + (p1 ? ' (P0 ' + (bt.length - p1) + ' · P1 ' + p1 + ')' : '') + '  ❌' + bc.wait + '  🚗' + bc.dep + '  🛠️' + bc.arr + '  ✅' + bc.done + (bc.wc ? '  ⏳' + bc.wc : ''));
     if (!open.length) O.push('', '✅ ปิดครบแล้ว');
     ['NOR1', 'NOR2'].concat([...new Set(open.map(t => t.rg))].filter(r => r !== 'NOR1' && r !== 'NOR2')).forEach(r => {
       const rt = open.filter(t => t.rg === r); if (!rt.length) return;
@@ -9934,7 +9936,7 @@ function renderPivot(ft) {
     tx(p1 ? 'P0 + P1 · ติดตามงาน' : 'P0 · ติดตามงาน', P, y + 22, 22, '#9fb0c6', 600); tx(bk[1].replace(/ · P0\+P1$/, ''), P, y + 70, 42, col, 800);
     tx(now.txt, W - P, y + 22, 22, '#9fb0c6', 500, 'right'); tx(p1 ? 'P0 ' + (bt.length - p1) + ' · P1 ' + p1 : 'NOR1 + NOR2', W - P, y + 52, 22, '#9fb0c6', 500, 'right');
     y += 100;
-    const c = p0lnCnt(bt), kw = (W - 2 * P - 4 * 12) / 5.2;
+    const c = p0lnCnt(bt), kw = (W - 2 * P - P0LN_K.length * 12) / (P0LN_K.length + 1.2);
     rr(P, y, kw * 1.2, 106, 14, 'rgba(255,255,255,.06)', col); tx(String(bt.length), P + kw * .6, y + 58, 48, '#e8eef6', 800, 'center'); tx('ทั้งหมด', P + kw * .6, y + 90, 19, '#a9b8cc', 500, 'center');
     P0LN_K.forEach((k, i) => { const x = P + kw * 1.2 + 12 + i * (kw + 12); rr(x, y, kw, 106, 14, '#16263d'); tx(String(c[k]), x + kw / 2, y + 58, 48, P0LN_ST[k][2], 800, 'center'); tx(P0LN_ST[k][0] + ' ' + P0LN_ST[k][1], x + kw / 2, y + 90, 17, '#a9b8cc', 500, 'center'); });
     y += 132;
@@ -18765,7 +18767,7 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
 
   // TRUEOWNERGROUP x Mateline Status (GGS Daily) - same statuses as the P0 tab's Mateline Status column.
   // Back Date is merged into Wait Action. Table 1: Plan_Closed_Date = today. Table 2: P0 now (k = 0).
-  const GGS_COLS = [['wait', 'Wait Action', '#fb7185'], ['dep', 'Departed', '#60a5fa'], ['arr', 'Arrived', '#fbbf24'], ['done', 'Completed', '#34d399'], ['closed', 'Closed', '#94a3b8'], ['nf', '(ไม่พบใน MatelineX)', '#cbd5e1']];
+  const GGS_COLS = [['wait', 'Wait Action', '#fb7185'], ['dep', 'Departed', '#60a5fa'], ['arr', 'Arrived', '#fbbf24'], ['done', 'Completed', '#34d399'], ['closed', 'Closed', '#94a3b8'], ['wc', '⏳ คาดว่า Waiting Closed', '#c4b5fd'], ['new', '🆕 เพิ่งเปิด', '#93c5fd'], ['nf', '(ไม่พบใน MatelineX)', '#cbd5e1']];
   function ggsTable(boxId, which, title, sb, pred, m) {
     const box = document.getElementById(boxId);
     if (F7.tab !== 'sum') { box.style.display = 'none'; return; }
