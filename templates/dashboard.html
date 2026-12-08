@@ -88,6 +88,11 @@ select:focus, .btn:hover { border-color: var(--border2); }
 .rt-view-btn.active { background: var(--bg4); border-color: var(--blue); color: var(--blue); font-weight: 500; }
 .ptk-overdue { background: #fce7e6 !important; border-color: #E24B4A !important; }
 .ptk-dirty { box-shadow: 0 0 0 2px rgba(47,111,214,.35); }
+.ptk-group-problem.ptk-gp-on { border-color:#7c3aed !important; background:#f3efff !important; color:#1d2430 !important; box-shadow:0 0 0 2px rgba(124,58,237,.25); }
+.ptk-gp-auto { font-size:11px; line-height:1.5; margin-top:3px; }
+.ptk-gp-pill { display:inline-block; padding:1px 7px; border-radius:999px; background:#ede6ff; color:#6d28d9; font-weight:700; margin-right:4px; }
+.ptk-gp-why { color:var(--text2); }
+.ptk-gp-undo { border:0; background:none; color:#2563eb; text-decoration:underline; cursor:pointer; font:inherit; font-size:11px; padding:0; }
 .ptk-sticky-1 { position:sticky; left:0; width:215px; min-width:215px; z-index:3; white-space:nowrap; }
 .ptk-sticky-2 { position:sticky; left:215px; width:120px; min-width:120px; z-index:3; }
 .ptk-sticky-3 { position:sticky; left:335px; width:240px; min-width:240px; max-width:240px; overflow:hidden; text-overflow:ellipsis; z-index:3; }
@@ -9001,7 +9006,7 @@ function renderPivot(ft) {
         <td class="ptk-mobile-hide" style="padding:6px 8px;">${t.Tech_Team || ''}</td>
         <td class="ptk-mobile-hide" style="padding:6px 8px;">${t.Tech_Status || ''}</td>
         <td data-label="Group Problem" style="padding:6px 8px;">
-          <select class="ptk-field ptk-group-problem" onchange="markDirty('${safeTid}'); this.style.outline=''; this.style.background=(this.value.indexOf('N3/4-')===0?'${N34_BG}':'');" style="width:100%;${isN34(t.group_problem) ? N34_STYLE : ''}">${optionsHtml(groupProblemOptions, t.group_problem)}</select>
+          <select class="ptk-field ptk-group-problem" onchange="markDirty('${safeTid}'); gpAutoManual('${safeTid}'); this.style.outline=''; this.style.background=(this.value.indexOf('N3/4-')===0?'${N34_BG}':'');" style="width:100%;${isN34(t.group_problem) ? N34_STYLE : ''}">${optionsHtml(groupProblemOptions, t.group_problem)}</select><div class="ptk-gp-auto"></div>
         </td>
         <td data-label="Action Team" style="padding:6px 8px;">
           <select class="ptk-field ptk-action-team" onchange="markDirty('${safeTid}'); this.style.outline=''; this.style.background='';" style="width:100%;">${optionsHtml(actionTeamOptions, t.action_team)}</select>
@@ -9009,7 +9014,7 @@ function renderPivot(ft) {
         <td data-label="Site Type" style="padding:6px 8px; white-space:nowrap;">${window.siteTypeHtml ? window.siteTypeHtml(t) : ''}</td>
         <td data-label="Category" style="padding:6px 8px; color:var(--text2);">${String(t.category || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))}</td>
         <td data-label="รายละเอียด" style="padding:6px 8px;">
-          <textarea class="ptk-field ptk-detail" oninput="markDirty('${safeTid}'); this.style.outline=''; this.style.background=''; autoGrowDetail(this);" onpaste="return sanitizeDetailPaste(event, this)" rows="1" placeholder="ปัญหาจากการตรวจสอบ/วิธีแก้ไข" style="width:100%; min-width:420px; max-width:560px; max-height:600px; overflow-y:auto; resize:vertical; field-sizing:content; white-space:pre-wrap; word-break:break-word;">${t.detail || ''}</textarea>
+          <textarea class="ptk-field ptk-detail" oninput="markDirty('${safeTid}'); this.style.outline=''; this.style.background=''; autoGrowDetail(this); gpAutoSuggest('${safeTid}');" onpaste="return sanitizeDetailPaste(event, this)" rows="1" placeholder="ปัญหาจากการตรวจสอบ/วิธีแก้ไข" style="width:100%; min-width:420px; max-width:560px; max-height:600px; overflow-y:auto; resize:vertical; field-sizing:content; white-space:pre-wrap; word-break:break-word;">${t.detail || ''}</textarea>
         </td>
         <td data-label="AMOS Analysis" class="ptk-kasem" style="padding:6px 8px;">${kasemCellHtml(t, safeTid)}</td>
         <td class="ptk-mobile-hide" style="padding:6px 8px;">
@@ -9065,6 +9070,53 @@ function renderPivot(ft) {
     const btn = row.querySelector('.ptk-save-btn');
     if (btn) btn.disabled = false;
     row.classList.add('ptk-dirty');
+  };
+
+  // ---- Auto Group Problem (8 Dec 2026): while the team types in Detail, the server reads only the NEW lines and
+  // picks the Group Problem; the select turns purple with a "✨ Auto" note. Picking a value by hand (or "↩ ใช้ค่าเดิม")
+  // stops it for this edit. The save sends gp_auto / gp_manual so the server knows where the value came from.
+  function gpEsc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+  function gpRow(tid) { return document.querySelector(`#ptk-body tr[data-ticket-id="${CSS.escape(tid)}"]`); }
+  function gpOrig(row) {
+    const sel = row.querySelector('.ptk-group-problem');
+    const o = Array.prototype.find.call(sel.options, x => x.defaultSelected);
+    return o ? o.value : sel.value;
+  }
+  function gpNote(row, html) { const n = row.querySelector('.ptk-gp-auto'); if (n) n.innerHTML = html; }
+  function gpClear(row) {
+    const sel = row.querySelector('.ptk-group-problem');
+    sel.classList.remove('ptk-gp-on'); row.__gpAuto = ''; gpNote(row, '');
+  }
+  window.gpAutoManual = function (tid) {
+    const row = gpRow(tid); if (!row) return;
+    row.__gpManual = true; gpClear(row);
+    gpNote(row, '<span class="ptk-gp-why">เลือกเอง · ระบบจะไม่เปลี่ยนทับ</span>');
+  };
+  window.gpAutoUndo = function (tid) {
+    const row = gpRow(tid); if (!row) return;
+    row.querySelector('.ptk-group-problem').value = row.__gpAutoFrom || gpOrig(row);
+    window.gpAutoManual(tid);
+  };
+  window.gpAutoSuggest = function (tid) {
+    const row = gpRow(tid); if (!row || row.__gpManual) return;
+    clearTimeout(row.__gpT);
+    row.__gpT = setTimeout(async () => {
+      const sel = row.querySelector('.ptk-group-problem'), ta = row.querySelector('.ptk-detail');
+      const cur = gpOrig(row);
+      let sug = null;
+      try {
+        const r = await fetch('/api/group-problem/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ detail: ta.value, old_detail: ta.defaultValue, current: cur }) });
+        sug = (await r.json()).suggest;
+      } catch (e) { return; }
+      if (row.__gpManual) return;
+      if (!sug) { if (row.__gpAuto) { sel.value = cur; gpClear(row); } return; }
+      row.__gpAutoFrom = cur; row.__gpAuto = sug.value; sel.value = sug.value;
+      sel.classList.add('ptk-gp-on'); sel.style.outline = ''; sel.style.background = '';
+      gpNote(row, '<span class="ptk-gp-pill">✨ Auto</span><span class="ptk-gp-why">' + gpEsc(sug.why) + ' · เดิม: ' +
+        gpEsc(String(cur).split(' - ')[0]) + '</span> <button type="button" class="ptk-gp-undo" onclick="gpAutoUndo(\'' +
+        String(tid).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')">↩ ใช้ค่าเดิม</button>');
+    }, 500);
   };
 
   window.saveTicketRow = async function (ticketId) {
@@ -9141,6 +9193,8 @@ function renderPivot(ft) {
       detail: detailVal,
       image_link: row.querySelector('.ptk-link').value,
       plan_closed_date: planDateVal,
+      gp_auto: !!row.__gpAuto && row.__gpAuto === groupProblemEl.value,
+      gp_manual: !!row.__gpManual,
     };
     try {
       const res = await fetch('/api/pending-ticket/update', {
@@ -9156,6 +9210,13 @@ function renderPivot(ft) {
       row.querySelector('.ptk-updated-at').textContent = saved[6] || '';
       row.querySelector('.ptk-updated-by').textContent = saved[7] || '';
       row.classList.remove('ptk-dirty');
+      // the saved values become the new baseline for the next edit (Auto Group Problem compares against them)
+      if (saved[1]) groupProblemEl.value = saved[1];
+      Array.prototype.forEach.call(groupProblemEl.options, o => { o.defaultSelected = (o.value === groupProblemEl.value); });
+      detailEl.defaultValue = detailEl.value;
+      const ag = data.auto_group_problem;
+      row.__gpManual = false; gpClear(row);
+      if (ag) gpNote(row, '<span class="ptk-gp-why">✓ บันทึกแล้ว · Auto: ' + gpEsc(ag.why) + '</span>');
       btn.textContent = 'Save';
     } catch (e) {
       btn.textContent = 'ลองใหม่';
