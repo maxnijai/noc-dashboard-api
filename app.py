@@ -3723,6 +3723,29 @@ def run_amos_ai():
         log.exception("AMOS AI batch failed")
 
 
+@app.route('/api/ticket-log/index')
+def api_ticket_log_index():
+    """Ticket IDs that have a work order in the OWS GGS data tab (the blue dot of the 📂 Info button)."""
+    if not session.get('user_email'):
+        return jsonify({'error': 'กรุณาเข้าสู่ระบบก่อน'}), 403
+    try:
+        from mateline_status import fetch_ggs_daily_rows
+        _, gs_client = get_drive_and_sheets_clients()
+        rows = fetch_ggs_daily_rows(gs_client) or []
+        ids = set()
+        if rows:
+            col = {n.strip(): i for i, n in enumerate(rows[0]) if n.strip()}
+            idx = [col[c] for c in ("Source Ticket ID", "External TicketID") if c in col]
+            for r in rows[1:]:
+                for i in idx:
+                    if i < len(r) and str(r[i]).strip():
+                        ids.add(str(r[i]).strip().upper())
+        return jsonify({'tickets': sorted(ids)})
+    except Exception as e:
+        log.exception("ticket log index failed")
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/ticket-log')
 def api_ticket_log():
     """Work-order event log (Summary Details column of the GGS "data" tab) for one ticket - used by the Log button."""
