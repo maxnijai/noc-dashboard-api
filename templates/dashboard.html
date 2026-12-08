@@ -20450,6 +20450,30 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .am-src{font-size:12px;color:#64748b;margin-top:6px}
 .am-why{font-size:12.5px;padding:6px 10px;border-left:3px solid #94a3b8;background:#f8fafc;border-radius:0 6px 6px 0}
 .am-btn{font:inherit;font-size:13.5px;border:0;background:#0f172a;color:#fff;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;justify-self:start}
+.am2{padding:16px 22px 20px;display:grid;gap:14px}
+.am2-hd{display:flex;gap:12px;align-items:flex-start}.am2-ic{font-size:28px;line-height:1}
+.am2-hd h3{margin:0;font-size:21px;line-height:1.25}
+.am2-tech{font:12px 'IBM Plex Mono',Consolas,monospace;color:#64748b;margin-top:3px;word-break:break-word}
+.am2-cf{display:flex;align-items:center;gap:10px;margin-top:7px;flex-wrap:wrap}.am2-cf span{font-size:13px;color:#64748b}.am2-cf b{font-size:19px;margin-left:4px}
+.am2-bar{width:150px;height:8px;border-radius:99px;background:#e2e8f0;overflow:hidden}.am2-bar i{display:block;height:100%;border-radius:99px}
+.am2-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}@media(max-width:640px){.am2-tiles{grid-template-columns:minmax(0,1fr)}}
+.am2-t{border:1px solid #e2e8f0;border-radius:12px;padding:9px 12px;display:grid;gap:2px;align-content:start}
+.am2-t>span{font-size:11.5px;color:#64748b}.am2-t b{font-size:15px}.am2-t small{font-size:12px;color:#64748b;word-break:break-word}
+.am2-t.red{border-color:#f3b4b4;background:#fde7e7}.am2-t.red b{color:#B23A3A}
+.am2-ch{display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin-top:3px;font-size:11.5px}
+.am2-ch i{font-style:normal;padding:2px 7px;border-radius:5px;background:#f1f5f9;color:#64748b}.am2-ch i.x{background:#B23A3A;color:#fff;font-weight:700}.am2-ch em{color:#cbd5e1;font-style:normal}
+.am2 h4{margin:0 0 7px;font-size:13.5px;color:#0f172a}
+.am2-st{list-style:none;margin:0;padding:0;display:grid;gap:8px;counter-reset:s}
+.am2-st li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;counter-increment:s;font-size:14.5px;line-height:1.45}
+.am2-st li::before{content:counter(s);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#0f172a;color:#fff;font-weight:700;font-size:13px}
+.am2-st li.rep::before{background:#B23A3A}.am2-st small{display:block;color:#64748b;font-size:12.5px}
+.am2-chips{display:flex;flex-wrap:wrap;gap:6px}
+.am2-chip{border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600;border:1px solid #e2e8f0;background:#fff}
+.am2-chip.r{background:#fde7e7;border-color:#f3b4b4;color:#B23A3A}.am2-chip.c{background:#fef3c7;border-color:#f5d08a;color:#b45309}
+.am2-chip small{font-weight:400;color:#64748b;margin-left:4px;font-family:'IBM Plex Mono',Consolas,monospace;font-size:11px}
+.am2-why{border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.55}
+.am2 details{border:1px solid #e2e8f0;border-radius:10px;padding:7px 12px}.am2 summary{cursor:pointer;font-size:13px;font-weight:600;color:#64748b;min-height:26px}
+.am2-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.am2-foot .am-src{margin:0;flex:1 1 260px}
 .pm-h{display:flex;flex-wrap:wrap;gap:10px 0;padding:12px 22px;border-bottom:1px solid #e2e8f0}
 .pm-h div{flex:1 1 120px;padding:0 12px;border-left:1px solid #e2e8f0;display:grid}.pm-h div:first-child{border-left:0;padding-left:0}
 .pm-h span{font-size:11px;color:#64748b}.pm-h b{font-size:16px}.pm-h small{font-size:11px;color:#94a3b8}
@@ -20587,30 +20611,43 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   }
   function amHl(s) { return esc(s).replace(/(P:\d+-&gt;[\d,]+|S:\d+-&gt;\d+|VSWR [\w.]+|ReturnLoss [\d.]+ dB|RX-LOW PWR|No signal|"PN":"[^"]*")/g, '<mark>$1</mark>'); }
   function amLine(d) {
-    var parts = (d.parts || []).filter(function (p) { return p[0] !== 't'; }).map(function (p) { return p[1]; });
-    var t = (d.conf === 'l' ? '⏸ ความเชื่อมั่นต่ำ · รอ NOC ยืนยันก่อนสั่งงาน\n\n' : '') + '🩺 ' + d.inc + ' · ' + d.sev + '\n📍 ไซต์: ' + (d.site || '-') + ' (' + d.node + ')' + (d.where ? '\n🎯 ' + d.where : '') +
-      '\n❗ ' + amTitleLong(d) + '\n⚠️ ' + amImpact(d) + '\n🛠 ทำ:\n' + (d.steps || []).map(function (s, i) { return '  ' + (i + 1) + '. ' + s; }).join('\n') +
-      (parts.length ? '\n📦 เตรียม: ' + parts.join(' / ') : '') + '\n🔎 ' + CFL[d.conf];
-    return t;
+    var parts = (d.parts || []).filter(function (p) { return p[0] !== 't'; }).map(function (p) { return p[1] + (p[2] ? ' ' + p[2] : ''); });
+    var pct = d.pct == null ? 0 : d.pct;
+    return (pct < 50 ? '⏸ ความเชื่อมั่น ' + pct + '% · รอ NOC ยืนยันก่อนสั่งงาน\n\n' : '') + '🩺 ' + d.inc + ' · ' + d.sev +
+      '\n❗ ' + (d.title || amCat(d)[1]) + (d.tech ? '\n   ' + d.tech : '') +
+      '\n📍 ' + (d.where || 'ไซต์ ' + (d.site || '-')) + (d.where_sub ? ' · ' + d.where_sub : '') +
+      '\n⚠️ ' + amImpact(d) +
+      '\n🛠 ทำ:\n' + (d.steps || []).map(function (x, i) { return '  ' + (i + 1) + '. ' + (Array.isArray(x) ? x[0] : x); }).join('\n') +
+      (parts.length ? '\n📦 เตรียม: ' + parts.join(' / ') : '') + '\n🔎 ความเชื่อมั่น ' + pct + '%';
   }
+  function pctCol(p) { return p >= 90 ? '#15803d' : p >= 75 ? '#65a30d' : p >= 50 ? '#b45309' : '#B23A3A'; }
+  function pctBg(p) { return p >= 75 ? '#dcfce7' : p >= 50 ? '#fef3c7' : '#fde7e7'; }
   function amHtml() {
     if (LG.amErr) return '<div class="nl-empty">โหลดผล AMOS ไม่สำเร็จ: ' + esc(LG.amErr) + '</div>';
     if (!LG.am) return '<div class="nl-empty">กำลังโหลดผลวิเคราะห์ AMOS…</div>';
     if (LG.am.error && !LG.am.found) return '<div class="nl-empty">' + esc(LG.am.error) + '</div>';
     var d = LG.am.diag;
     if (!d) return '<div class="nl-empty">ไม่มีข้อมูล AMOS ของ Ticket นี้<br><small>ชีต Auto_Alarms มีเฉพาะ Node Ericsson ที่ระบบ AMOS ตรวจแล้ว (ไม่มี FBB / Transmission)</small></div>';
-    var c = amCat(d), pos = c[3], ch = LG.am.chain || [];
-    var src = d.source === 'ai' ? 'วิเคราะห์โดย Claude (' + esc(LG.am.ai && LG.am.ai.model || '') + ') เมื่อ ' + esc(d.ai_at || '') + ' · กฎตรวจซ้ำ: ' + (d.agree ? 'ตรงกัน ✓' : '<b style="color:#b45309">เห็นต่าง</b> (กฎ: ' + esc((LG.am.cat[d.rule_prim] || ['', d.rule_prim])[1]) + ') · รอ NOC ดู') : (LG.amBusy ? '<b style="color:#2563eb">⏳ Claude กำลังวิเคราะห์ใบนี้… (ประมาณ 5–15 วินาที) · ระหว่างนี้แสดงผลจากกฎ</b>' : 'วิเคราะห์ด้วยกฎ' + (LG.am.ai_note ? ' · ' + esc(LG.am.ai_note) : LG.am.ai && LG.am.ai.enabled ? ' · Claude ยังไม่ได้อ่านใบนี้' : ''));
-    return '<div class="am"><div><h3>' + esc(c[0] + ' ' + amTitle(d)) + ' <span class="am-cf ' + d.conf + '">● ' + CFL[d.conf] + '</span></h3>' +
-      '<p class="sub">' + esc((d.det[d.prim] || []).join(' · ')) + '</p>' + (d.where ? '<div class="where">🎯 ' + esc(d.where) + '</div>' : '') +
-      '<span class="imp' + (d.cells ? '' : ' z') + '">' + esc(amImpact(d)) + '</span></div>' +
-      '<div class="am-ch">' + ch.map(function (n, i) { return '<span class="' + (i === pos ? 'bad' : '') + '">' + (i === pos ? '✕ ' : '') + esc(n) + '</span>'; }).join('') + '</div>' +
-      '<div class="am-g2"><div><h4>ทำอะไร (ตามลำดับ)</h4><ol>' + (d.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>' +
-      '<div><h4>เตรียมของ</h4>' + ((d.parts || []).length ? d.parts.map(function (p) { return '<div class="am-pt ' + (p[0] === 'r' ? 'r' : p[0] === 'c' ? 'c' : '') + '"><b>' + (p[0] === 'r' ? '🔁 ' : p[0] === 'c' ? '🧰 ' : '🔧 ') + esc(p[1]) + '</b>' + (p[2] ? '<span>' + esc(p[2]) + '</span>' : '') + '</div>'; }).join('') : '<div class="am-src">—</div>') + '</div></div>' +
-      '<div class="am-why"><b>' + CFL[d.conf] + ':</b> ' + esc(d.why) + '</div>' +
-      '<div><h4>หลักฐานจาก AMOS (ตรวจ ' + esc(d.checked || '') + ')</h4><div class="am-ev">' + (d.evidence || []).map(function (a) { return esc(a.t + ' ' + a.s + ' ' + a.p + '  ') + amHl(a.x); }).join('\n') +
-      (d.cats.length > 1 ? '\n+ พบร่วม: ' + esc(d.cats.filter(function (k) { return k !== d.prim; }).map(function (k) { return (LG.am.cat[k] || ['', k])[1]; }).join(' · ')) : '') + '</div><div class="am-src">' + src + (LG.am.ai && LG.am.ai.enabled ? '<br>AI วันนี้: ' + (LG.am.ai.calls_today || 0) + ' ครั้ง · $' + (LG.am.ai.usd_today || 0) + ' / เพดาน $' + LG.am.ai.budget + (LG.am.ai.last_error ? ' · <span style="color:#B23A3A">ข้อผิดพลาดล่าสุด: ' + esc(LG.am.ai.last_error.slice(0, 160)) + '</span>' : '') : '') + '</div></div>' +
-      '<button class="am-btn" type="button" data-nl-line>📋 Copy ส่ง LINE</button></div>';
+    var c = amCat(d), pos = c[3], pct = d.pct == null ? 0 : d.pct, col = pctCol(pct);
+    var CH = ['DC', 'BB', 'CPRI', 'RRU', 'Jumper', 'ANT'];
+    var src = LG.amBusy ? '<b style="color:#2563eb">⏳ Claude กำลังวิเคราะห์ใบนี้… (ประมาณ 5–15 วินาที) · ระหว่างนี้แสดงผลจากกฎ</b>'
+      : d.source === 'ai' ? 'Claude วิเคราะห์ ' + esc(d.ai_at || '') + ' · ' + (d.agree ? 'ตรงกับกฎ ✓' : '<b style="color:#b45309">กฎเห็นต่าง (' + esc((LG.am.cat[d.rule_prim] || ['', d.rule_prim])[1]) + ')</b>')
+      : 'วิเคราะห์ด้วยกฎ' + (LG.am.ai_note ? ' · ' + esc(LG.am.ai_note) : LG.am.ai && LG.am.ai.enabled ? ' · Claude ยังไม่ได้อ่านใบนี้' : '');
+    if (LG.am.ai && LG.am.ai.enabled) src += '<br>AI วันนี้ ' + (LG.am.ai.calls_today || 0) + ' ครั้ง · $' + (LG.am.ai.usd_today || 0) + ' / เพดาน $' + LG.am.ai.budget + (LG.am.ai.last_error && d.source !== 'ai' ? ' · <span style="color:#B23A3A">' + esc(LG.am.ai.last_error.slice(0, 140)) + '</span>' : '');
+    var cells = (d.cell_names || []).map(function (x) { return x.replace(/^[A-Za-z]+=/, ''); });
+    var where = d.where || ('ไซต์ ' + (d.site || '-')), whereSub = d.where_sub || (d.det[d.prim] || [])[0] || '';
+    return '<div class="am2">' +
+      '<div class="am2-hd"><span class="am2-ic">' + c[0] + '</span><div><h3>' + esc(d.title || c[1]) + '</h3>' + (d.tech ? '<div class="am2-tech">' + esc(d.tech) + '</div>' : '') +
+      '<div class="am2-cf" title="คะแนนประเมินจากหลักฐานใน AMOS (ไม่ใช่ความแม่นยำที่วัดจากผลแก้หน้างาน)"><span>ความเชื่อมั่น<b style="color:' + col + '">' + pct + '%</b></span><span class="am2-bar"><i style="width:' + pct + '%;background:' + col + '"></i></span></div></div></div>' +
+      '<div class="am2-tiles"><div class="am2-t"><span>📍 ไปที่ไหน</span><b>' + esc(where) + '</b><small>' + esc(whereSub) + '</small></div>' +
+      '<div class="am2-t' + (d.cells ? ' red' : '') + '"><span>⚠️ ผลกระทบ</span><b>' + esc(d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์') + '</b><small>' + esc(cells.slice(0, 3).join(' · ') + (cells.length > 3 ? ' +' + (cells.length - 3) : '')) + '</small></div>' +
+      '<div class="am2-t"><span>🎯 จุดเสีย</span><div class="am2-ch">' + CH.map(function (n, i) { return (i ? '<em>›</em>' : '') + '<i class="' + (i === pos ? 'x' : '') + '">' + n + '</i>'; }).join('') + '</div></div></div>' +
+      '<div><h4>ทำ ' + (d.steps || []).length + ' ขั้น</h4><ol class="am2-st">' + (d.steps || []).map(function (x, i, a) { var t = Array.isArray(x) ? x : [x, '']; return '<li class="' + (i === a.length - 1 && /เปลี่ยน/.test(t[0]) ? 'rep' : '') + '"><div>' + esc(t[0]) + (t[1] ? '<small>' + esc(t[1]) + '</small>' : '') + '</div></li>'; }).join('') + '</ol></div>' +
+      ((d.parts || []).length ? '<div><h4>เอาของไป</h4><div class="am2-chips">' + d.parts.map(function (p) { return '<span class="am2-chip ' + (p[0] === 'r' ? 'r' : p[0] === 'c' ? 'c' : '') + '">' + (p[0] === 'r' ? '🔁 ' : p[0] === 'c' ? '🧰 ' : '🔧 ') + esc(p[1]) + (p[2] ? '<small>' + esc(p[2]) + '</small>' : '') + '</span>'; }).join('') + '</div></div>' : '') +
+      '<div class="am2-why" style="background:' + pctBg(pct) + '"><b style="color:' + col + '">ทำไม ' + pct + '%:</b> ' + esc(d.why || '') + '</div>' +
+      '<details><summary>ดูหลักฐานจาก AMOS (' + (d.evidence || []).length + ' alarm · เวลาไทย) ▸</summary><div class="am-ev" style="margin-top:8px">' + (d.evidence || []).map(function (a) { return esc(a.t + ' ' + a.s + ' ' + a.p + '  ') + amHl(a.x); }).join('\n') +
+      (d.cats.length > 1 ? '\n+ พบร่วม: ' + esc(d.cats.filter(function (k) { return k !== d.prim; }).map(function (k) { return (LG.am.cat[k] || ['', k])[1]; }).join(' · ')) : '') + '<br><span style="color:#94a3b8">ตรวจ AMOS ' + esc(d.checked || '') + '</span></div></details>' +
+      '<div class="am2-foot"><div class="am-src">' + src + '</div><button class="am-btn" type="button" data-nl-line>📋 Copy ส่ง LINE</button></div></div>';
   }
   function owsHtml() {
     var d = LG.log, items = (d && d.items) || [];
@@ -20625,10 +20662,10 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var sub = items.length ? items[0].subject : d ? d.node + ' · ' + d.sev + ' · ' + d.owner : '';
     var bO = LG.log ? (items.length ? owsCount() + ' เหตุการณ์' : 'ไม่พบ') : '…';
     var bP = !LG.am && !LG.amErr ? '…' : !LG.pmSite ? 'ไม่มีไซต์' : !pm ? '…' : pm.found ? (function () { var ds = pm.recs.map(function (r) { return pmVal(r, pm.h2, 'Actual PM Date'); }).filter(Boolean).sort(); var x = ds[ds.length - 1] || ''; return (x ? (+x.slice(8, 10)) + '/' + (+x.slice(5, 7)) + ' · ' : '') + pm.recs.length + ' ตู้'; })() : 'ไม่มีผล PM';
-    var bA = !LG.am ? (LG.amErr ? 'ผิดพลาด' : '…') : d ? CFL[d.conf] : 'ไม่มีข้อมูล';
+    var bA = !LG.am ? (LG.amErr ? 'ผิดพลาด' : '…') : d ? 'เชื่อมั่น ' + (d.pct == null ? '-' : d.pct) + '%' : 'ไม่มีข้อมูล';
     var tab = function (k, ic, nm, bd) { return '<button class="nl-tab' + (LG.tab === k ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (LG.tab === k) + '" data-nl-tab="' + k + '">' + ic + ' ' + nm + ' <span class="b">' + esc(bd) + '</span></button>'; };
     var sum = [];
-    if (d) sum.push('🩺 ' + amCat(d)[1] + ' · ' + amImpact(d));
+    if (d) sum.push('🩺 ' + (d.title || amCat(d)[1]) + ' · ' + amImpact(d) + ' · ' + (d.pct == null ? '' : d.pct + '%'));
     if (pm && pm.found) { var mj = 0; pm.recs.forEach(function (r) { NOP.forEach(function (x) { if (/MAJOR/i.test(pmVal(r, pm.h2, x[0]))) mj++; }); }); sum.push('🛠 PM: ' + (mj ? 'NOP Verify MAJOR ' + mj + ' รายการ' : 'ไม่มี MAJOR')); }
     if (items.length) sum.push('📋 ' + items[0].status + (items[0].team ? ' · ' + items[0].team.split(' (')[0] : ''));
     var pane = LG.tab === 'pm' ? pmHtml() : LG.tab === 'amos' ? amHtml() : owsHtml();
