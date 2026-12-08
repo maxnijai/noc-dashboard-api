@@ -286,7 +286,7 @@ EXPORT_HEADER = [
     "Category",   # column Y: SUBJECT category for NSA3/NSA4 tickets (blank for other severities), same rules as the dashboard
     "Region",     # column Z: NOR1 / NOR2
     "Flag Logic",  # column AA: NSA3/NSA4 only - exactly one of "1. P0 แล้ว", "2. P0 ใน 1 วัน" ... "8. P0 ใน 7 วัน"; blank if farther than 7 days (was "Flag Priority" = Category lookup)
-    "Comment By P'Kasem",  # column AB: free-text comment written only by KASEM_EMAILS (stored in the KasemComment tab)
+    "AMOS Analysis",  # column AB: AMOS root-cause analysis (amos_diagnosis) + P'Kasem's manual comment (KasemComment tab) when there is one
     "Group_Problem (Team)",  # column AC: the NSA3/4-* value the team picked; column P then carries the customer-template wording
 ]
 
@@ -1179,6 +1179,12 @@ def _category_text(t):
     return str(t.get("subject_category") or _auto_categorize_subject(t.get("SUBJECT", "")))
 
 
+def _amos_col(t, kasem):
+    import amos_diagnosis
+    tid = str(t.get("TICKETID", "")).strip()
+    return amos_diagnosis.column_text(t.get("amos_analysis", ""), ((kasem or {}).get(tid) or {}).get("comment", ""))
+
+
 def _ticket_to_export_row(t, insert_time_str="", kasem=None):
     """Builds one EXPORT_HEADER-shaped row from a ticket entry dict - shared
     by the external mirror export and the on-demand Excel/Google Sheet
@@ -1196,7 +1202,7 @@ def _ticket_to_export_row(t, insert_time_str="", kasem=None):
         _category_text(t),
         t.get("Region", ""),
         flag_logic_text(t),
-        ((kasem or {}).get(str(t.get("TICKETID", "")).strip()) or {}).get("comment", ""),   # column AB
+        _amos_col(t, kasem),   # column AB: AMOS Analysis
         gp_team,   # column AC
     ]
 
@@ -1275,6 +1281,12 @@ def _fetch_full_ticket_entries(gs_client):
 
     work_log = load_work_log(gs_client)
     try:
+        import amos_diagnosis
+        amos_map = amos_diagnosis.analysis_map(gs_client)
+    except Exception:
+        log.exception("AMOS Analysis unavailable - column left with P'Kasem comments only this round")
+        amos_map = {}
+    try:
         kasem_map = load_kasem_comments(gs_client)
     except Exception:
         log.exception("KasemComment tab unreadable - Pending Ticket shows no P'Kasem comments this round")
@@ -1306,6 +1318,7 @@ def _fetch_full_ticket_entries(gs_client):
         entry["updated_by"] = wl.get("updated_by", "")
         # "Comment By P'Kasem": only NSA3/NSA4 tickets carry it on the Pending Ticket page
         entry["kasem_comment"] = (kasem_map.get(ticket_id) or {}).get("comment", "") if str(r.get("SEVERITY", "")).strip().upper() in ("NSA3", "NSA4") else ""
+        entry["amos_analysis"] = amos_map.get(ticket_id.upper(), "")
         entry["plan_closed_overdue"] = False
         if entry["plan_closed_date"]:
             try:

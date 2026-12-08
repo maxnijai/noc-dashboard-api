@@ -668,6 +668,46 @@ def analyze_one(gs_client, inc):
             _inflight.discard(inc)
 
 
+def line_text(d):
+    """Same text as the Log popup's "Copy ส่ง LINE" (used for the AMOS Analysis column and export column AB)."""
+    if not d:
+        return ""
+    pct = d.get("pct") or 0
+    impact = ("%d เซลล์ %s" % (d["cells"], "Service Unavailable" if d.get("unav") else "Degraded")) if d.get("cells") else "ไม่กระทบเซลล์"
+    parts = [p[1] + ((" " + p[2]) if p[2] else "") for p in (d.get("parts") or []) if p and p[0] != "t"]
+    steps = [(x[0] if isinstance(x, (list, tuple)) else str(x)) for x in (d.get("steps") or [])]
+    lines = []
+    if pct < 50:
+        lines += ["⏸ ความเชื่อมั่น %d%% · รอ NOC ยืนยันก่อนสั่งงาน" % pct, ""]
+    lines.append("❗ " + (d.get("title") or CAT[d.get("prim") or "oth"][1]))
+    if d.get("tech"):
+        lines.append("   " + d["tech"])
+    lines.append("📍 " + (d.get("where") or ("ไซต์ " + (d.get("site") or "-"))) + ((" · " + d["where_sub"]) if d.get("where_sub") else ""))
+    lines.append("⚠️ " + impact)
+    if steps:
+        lines.append("🛠 ทำ:")
+        lines += ["  %d. %s" % (i + 1, x) for i, x in enumerate(steps)]
+    if parts:
+        lines.append("📦 เตรียม: " + " / ".join(parts))
+    lines.append("🔎 ความเชื่อมั่น %d%% (%s)" % (pct, "Claude" if d.get("source") == "ai" else "กฎ"))
+    return "\n".join(lines)
+
+
+def analysis_map(gs_client):
+    """{TICKETID: AMOS Analysis text} for every ticket AMOS has read; {} when the sheet cannot be read."""
+    try:
+        return {inc: line_text(d) for inc, d in load(gs_client).items()}
+    except Exception:
+        log.exception("AMOS analysis map unavailable")
+        return {}
+
+
+def column_text(amos_text, kasem_comment):
+    """Export column AB / Excel: the AMOS analysis, plus P'Kasem's manual comment when there is one."""
+    parts = [x for x in (amos_text, ("💬 P'Kasem: " + kasem_comment) if kasem_comment else "") if x]
+    return "\n\n".join(parts)
+
+
 SITE_RE = re.compile(r"^([A-Z]{3}[A-Z0-9]\d{3})")
 
 
