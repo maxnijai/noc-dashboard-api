@@ -20600,7 +20600,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var d = LG.am.diag;
     if (!d) return '<div class="nl-empty">ไม่มีข้อมูล AMOS ของ Ticket นี้<br><small>ชีต Auto_Alarms มีเฉพาะ Node Ericsson ที่ระบบ AMOS ตรวจแล้ว (ไม่มี FBB / Transmission)</small></div>';
     var c = amCat(d), pos = c[3], ch = LG.am.chain || [];
-    var src = d.source === 'ai' ? 'วิเคราะห์โดย Claude (' + esc(LG.am.ai && LG.am.ai.model || '') + ') เมื่อ ' + esc(d.ai_at || '') + ' · กฎตรวจซ้ำ: ' + (d.agree ? 'ตรงกัน ✓' : '<b style="color:#b45309">เห็นต่าง</b> (กฎ: ' + esc((LG.am.cat[d.rule_prim] || ['', d.rule_prim])[1]) + ') · รอ NOC ดู') : 'วิเคราะห์ด้วยกฎ' + (LG.am.ai && LG.am.ai.enabled ? ' · Claude ยังไม่ได้อ่านใบนี้ (รอบถัดไปภายใน 10 นาที)' : '');
+    var src = d.source === 'ai' ? 'วิเคราะห์โดย Claude (' + esc(LG.am.ai && LG.am.ai.model || '') + ') เมื่อ ' + esc(d.ai_at || '') + ' · กฎตรวจซ้ำ: ' + (d.agree ? 'ตรงกัน ✓' : '<b style="color:#b45309">เห็นต่าง</b> (กฎ: ' + esc((LG.am.cat[d.rule_prim] || ['', d.rule_prim])[1]) + ') · รอ NOC ดู') : (LG.amBusy ? '<b style="color:#2563eb">⏳ Claude กำลังวิเคราะห์ใบนี้… (ประมาณ 5–15 วินาที) · ระหว่างนี้แสดงผลจากกฎ</b>' : 'วิเคราะห์ด้วยกฎ' + (LG.am.ai_note ? ' · ' + esc(LG.am.ai_note) : LG.am.ai && LG.am.ai.enabled ? ' · Claude ยังไม่ได้อ่านใบนี้' : ''));
     return '<div class="am"><div><h3>' + esc(c[0] + ' ' + amTitle(d)) + ' <span class="am-cf ' + d.conf + '">● ' + CFL[d.conf] + '</span></h3>' +
       '<p class="sub">' + esc((d.det[d.prim] || []).join(' · ')) + '</p>' + (d.where ? '<div class="where">🎯 ' + esc(d.where) + '</div>' : '') +
       '<span class="imp' + (d.cells ? '' : ' z') + '">' + esc(amImpact(d)) + '</span></div>' +
@@ -20649,6 +20649,12 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     fetch('/api/amos/ticket?ticket=' + encodeURIComponent(tid)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('API ' + r.status)); return j; }); })
       .then(function (j) {
         if (LG.tid !== tid) return; LG.am = j; LG.pmSite = j.site || (j.diag && j.diag.site) || ''; paintAll();
+        if (j.diag && j.diag.source !== 'ai' && j.ai && j.ai.enabled && !(j.ai.usd_today >= j.ai.budget)) {
+          LG.amBusy = true; paintAll();
+          fetch('/api/amos/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket: tid }) })
+            .then(function (r) { return r.json(); }).then(function (k) { if (LG.tid !== tid) return; LG.amBusy = false; if (k && k.diag) { k.site = LG.pmSite; LG.am = k; } else if (k && k.error) LG.am.ai_note = k.error; paintAll(); })
+            .catch(function (e) { if (LG.tid === tid) { LG.amBusy = false; LG.am.ai_note = e.message; paintAll(); } });
+        }
         if (LG.pmSite) fetch('/api/pm-nodeb/site/' + encodeURIComponent(LG.pmSite)).then(function (r) { return r.json(); })
           .then(function (p) { if (LG.tid === tid) { LG.pm = p; paintAll(); } }).catch(function (e) { if (LG.tid === tid) { LG.pmErr = e.message; paintAll(); } });
       }).catch(function (e) { if (LG.tid === tid) { LG.amErr = e.message; paintAll(); } });
