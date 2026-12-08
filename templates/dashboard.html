@@ -1053,7 +1053,7 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
             <th style="padding:6px 8px; text-align:left; min-width:130px;">Site Type</th>
             <th style="padding:6px 8px; text-align:left; min-width:200px;">Category</th>
             <th style="padding:6px 8px; text-align:left; min-width:220px;">รายละเอียด</th>
-            <th style="padding:6px 8px; text-align:left; min-width:230px;">Comment By P'Kasem</th>
+            <th style="padding:6px 8px; text-align:left; min-width:320px;">AMOS Analysis</th>
             <th class="ptk-mobile-hide" style="padding:6px 8px; text-align:left; min-width:160px;">Link รูปทำงาน</th>
             <th style="padding:6px 8px; text-align:left; min-width:140px;">Plan Closed Date</th>
             <th style="padding:6px 8px; text-align:left; min-width:90px;">Save</th>
@@ -8868,7 +8868,19 @@ function renderPivot(ft) {
   const KASEM_EDITORS = ['kasemyanaso@gmail.com', 'saridphong_n@bbtec.co.th'];
   const PTK_IS_KASEM = KASEM_EDITORS.indexOf(String(CURRENT_USER_EMAIL || '').trim().toLowerCase()) >= 0;
   const ptkEsc = v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  window.amosColHtml = function (txt) {
+    if (!txt) return '';
+    const m = /ความเชื่อมั่น (\d+)%/.exec(txt), p = m ? +m[1] : null;
+    return `<div class="amos-col${p == null ? '' : p >= 75 ? ' hi' : p >= 50 ? ' mid' : ' lo'}">${ptkEsc(txt)}</div>`;
+  };
   function kasemCellHtml(t, safeTid) {
+    const amos = window.amosColHtml(t.amos_analysis);
+    const sev0 = String(t.SEVERITY || '').trim().toUpperCase();
+    if (sev0 !== 'NSA3' && sev0 !== 'NSA4') return amos || '<span style="color:var(--text3)">—</span>';
+    const k = kasemCellHtml0(t, safeTid);
+    return amos ? amos + (PTK_IS_KASEM || t.kasem_comment ? `<div class="amos-kc">💬 Comment P'Kasem</div>` + k : '') : k;
+  }
+  function kasemCellHtml0(t, safeTid) {
     const sev = String(t.SEVERITY || '').trim().toUpperCase();
     if (sev !== 'NSA3' && sev !== 'NSA4') return '';
     if (!PTK_IS_KASEM) return t.kasem_comment ? `<div style="white-space:pre-wrap;">${ptkEsc(t.kasem_comment)}</div>` : '<span style="color:var(--text3)">—</span>';
@@ -8927,7 +8939,7 @@ function renderPivot(ft) {
         <td data-label="รายละเอียด" style="padding:6px 8px;">
           <textarea class="ptk-field ptk-detail" oninput="markDirty('${safeTid}'); this.style.outline=''; this.style.background=''; autoGrowDetail(this);" onpaste="return sanitizeDetailPaste(event, this)" rows="1" placeholder="ปัญหาจากการตรวจสอบ/วิธีแก้ไข" style="width:100%; min-width:420px; max-width:560px; max-height:600px; overflow-y:auto; resize:vertical; field-sizing:content; white-space:pre-wrap; word-break:break-word;">${t.detail || ''}</textarea>
         </td>
-        <td data-label="Comment By P'Kasem" class="ptk-kasem" style="padding:6px 8px;">${kasemCellHtml(t, safeTid)}</td>
+        <td data-label="AMOS Analysis" class="ptk-kasem" style="padding:6px 8px;">${kasemCellHtml(t, safeTid)}</td>
         <td class="ptk-mobile-hide" style="padding:6px 8px;">
           <input type="text" class="ptk-field ptk-link" value="${(t.image_link || '').replace(/"/g, '&quot;')}" oninput="markDirty('${safeTid}')" placeholder="https://..." style="width:100%;">
         </td>
@@ -19146,13 +19158,13 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
       <select id="fc7-fD"><option value="">Flag Logic: ทั้งหมด</option><option value="0"${F7.fD === '0' ? ' selected' : ''}>P0 แล้ว (${m.tot.ks[0]})</option>${[1, 2, 3, 4, 5, 6, 7].map(k => `<option value="${k}"${F7.fD === String(k) ? ' selected' : ''}>P0 ใน ${k} วัน (${m.tot.ks[k]})</option>`).join('')}</select>
       <select id="fc7-fF"><option value="">Plan: ทั้งหมด</option><option value="no"${F7.fF === 'no' ? ' selected' : ''}>ไม่มี Plan (${cnt('no')})</option><option value="late"${F7.fF === 'late' ? ' selected' : ''}>Plan เลยกำหนด (${cnt('late')})</option><option value="ok"${F7.fF === 'ok' ? ' selected' : ''}>มี Plan (${cnt('ok')})</option></select>
       <input type="text" id="fc7-fQ" placeholder="ค้นหา Ticket / Site" value="${esc(F7.fQ)}"><label class="sb" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="fc7-cmp"${F7.compact ? ' checked' : ''}> โหมดประชุม (ซ่อน Site / TARGETFINISH / อัปเดตล่าสุด)</label><span class="sb">แสดง ${shown.length} จาก ${list.length} ใบ · คอลัมน์ AA ของชีตส่งออก (Flag Logic) = "P0 ใน N วัน" 1-7 วัน</span><label class="sb" style="display:inline-flex;gap:5px;align-items:center">เรียงตาม <select id="fc7-sd"><option value="dist"${F7.sortD === 'dist' ? ' selected' : ''}>อำเภอ (จังหวัด › อำเภอ)</option><option value="old"${F7.sortD === 'old' ? ' selected' : ''}>เดิม (ใกล้ P0 ก่อน)</option></select></label><button type="button" id="fc7-cp" class="sv" style="background:#06a35a;color:#fff;border-color:#06a35a;padding:5px 12px;cursor:pointer" title="คัดลอกรายการที่กรองอยู่ เรียงตามอำเภอ เพื่อวางใน LINE">Copy ส่ง LINE</button></div>
-      <table class="tk${F7.compact ? ' cp7' : ''}" style="width:${F7.compact ? 1460 : 2210}px;min-width:${F7.compact ? 1460 : 2210}px"><colgroup><col style="width:150px"><col style="width:110px"><col style="width:62px"><col style="width:130px"><col class="xc" style="width:120px"><col class="xc" style="width:150px"><col style="width:120px"><col style="width:180px"><col style="width:100px"><col style="width:220px"><col style="width:190px"><col style="width:128px"><col style="width:70px"><col class="xc" style="width:212px"></colgroup><tr><th class="f f1">Ticket</th><th class="f f2">จังหวัด</th><th class="f f3">NSA</th><th class="f f4">Category</th><th class="xc">Site</th><th class="xc">TARGETFINISH</th><th>Flag Logic</th><th>Group Problem</th><th>Action Team</th><th style="min-width:260px">Detail <span class="sb">(ปัญหา/วิธีแก้ไข)</span></th><th>Comment By P'Kasem</th><th>Plan_Closed_Date</th><th></th><th class="xc">อัปเดตล่าสุด</th></tr>` +
+      <table class="tk${F7.compact ? ' cp7' : ''}" style="width:${F7.compact ? 1600 : 2350}px;min-width:${F7.compact ? 1600 : 2350}px"><colgroup><col style="width:150px"><col style="width:110px"><col style="width:62px"><col style="width:130px"><col class="xc" style="width:120px"><col class="xc" style="width:150px"><col style="width:120px"><col style="width:180px"><col style="width:100px"><col style="width:220px"><col style="width:330px"><col style="width:128px"><col style="width:70px"><col class="xc" style="width:212px"></colgroup><tr><th class="f f1">Ticket</th><th class="f f2">จังหวัด</th><th class="f f3">NSA</th><th class="f f4">Category</th><th class="xc">Site</th><th class="xc">TARGETFINISH</th><th>Flag Logic</th><th>Group Problem</th><th>Action Team</th><th style="min-width:260px">Detail <span class="sb">(ปัญหา/วิธีแก้ไข)</span></th><th style="min-width:320px">AMOS Analysis</th><th>Plan_Closed_Date</th><th></th><th class="xc">อัปเดตล่าสุด</th></tr>` +
       shown.map(t => { const f = flagOf(t), er = F7.terr[t.id] || '';
         return `<tr data-id="${esc(t.id)}"><td class="f f1"><b>${esc(t.id)}</b>${window.pmBtnHtml ? window.pmBtnHtml(t.site, t.subject) : ''}<div class="sb" style="max-width:136px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.subject)}">${esc(t.subject)}</div></td><td class="f f2">${esc(t.prov)}${t.dist ? `<div class="sb" style="margin-top:2px">อ.${esc(t.dist.replace(/^อ\.\s*/, ''))}</div>` : ''}</td><td class="f f3">${esc(t.nsa)}</td><td class="f f4">${esc(t.cat)}</td><td class="xc">${esc(t.site)}</td><td class="xc" style="white-space:nowrap">${esc(t.tf.slice(0, 16))}</td>
         <td style="text-align:left;white-space:nowrap;min-width:150px"><span class="pl ${f.cls}">${f.text}</span><div class="fc7-fs" style="font-size:11px;margin-top:2px;${stCss(f.k)}">${f.k === 'late' ? '⚠ ' : ''}${esc(f.s)}</div></td>
         <td class="ed"><select class="gp${er.includes('Group') ? ' bad' : ''}" style="width:100%;${String(t.group_problem || '').indexOf('N3/4-') === 0 ? 'background:rgba(245,158,11,.2)' : ''}" title="${esc(t.group_problem || '')}">${selOpts(d.group_problem_options, t.group_problem)}</select></td><td class="ed"><select class="at${er.includes('Action') ? ' bad' : ''}" style="width:100%">${selOpts(d.action_team_options, t.action_team)}</select></td>
         <td class="ed"><textarea class="d${er.includes('Detail') ? ' bad' : ''}" rows="2" placeholder="ปัญหาจากการตรวจสอบ/วิธีแก้ไข">${esc(t.detail)}</textarea></td>
-        <td class="ed kc">${d.can_kasem ? `<div style="display:flex;flex-direction:column;gap:5px;align-items:stretch"><textarea class="kt" rows="2" maxlength="1500" style="min-width:0;width:100%" placeholder="Comment โดย P'Kasem">${esc(t.kasem || '')}</textarea><button type="button" class="sv ks"${F7.kdirty[t.id] && !F7.ksaving[t.id] ? '' : ' disabled'}>${F7.ksaving[t.id] ? '...' : 'Save'}</button></div>${F7.kerr[t.id] ? `<div class="er">${esc(F7.kerr[t.id])}</div>` : ''}` : `<div style="white-space:pre-wrap;font-size:12px;text-align:left;color:${t.kasem ? 'var(--text)' : 'var(--text3)'}">${t.kasem ? esc(t.kasem) : '—'}</div>${t.kasem_at ? `<div class="sb">${esc(t.kasem_at)}</div>` : ''}`}</td>
+        <td class="ed kc">${(window.amosColHtml && t.amos) ? window.amosColHtml(t.amos) + ((d.can_kasem || t.kasem) ? `<div class="amos-kc">💬 Comment P'Kasem</div>` + (d.can_kasem ? `<div style="display:flex;flex-direction:column;gap:5px;align-items:stretch"><textarea class="kt" rows="2" maxlength="1500" style="min-width:0;width:100%" placeholder="Comment โดย P'Kasem">${esc(t.kasem || '')}</textarea><button type="button" class="sv ks"${F7.kdirty[t.id] && !F7.ksaving[t.id] ? '' : ' disabled'}>${F7.ksaving[t.id] ? '...' : 'Save'}</button></div>${F7.kerr[t.id] ? `<div class="er">${esc(F7.kerr[t.id])}</div>` : ''}` : `<div style="white-space:pre-wrap;font-size:12px;text-align:left;color:${t.kasem ? 'var(--text)' : 'var(--text3)'}">${t.kasem ? esc(t.kasem) : '—'}</div>${t.kasem_at ? `<div class="sb">${esc(t.kasem_at)}</div>` : ''}`) : '') : (d.can_kasem ? `<div style="display:flex;flex-direction:column;gap:5px;align-items:stretch"><textarea class="kt" rows="2" maxlength="1500" style="min-width:0;width:100%" placeholder="Comment โดย P'Kasem">${esc(t.kasem || '')}</textarea><button type="button" class="sv ks"${F7.kdirty[t.id] && !F7.ksaving[t.id] ? '' : ' disabled'}>${F7.ksaving[t.id] ? '...' : 'Save'}</button></div>${F7.kerr[t.id] ? `<div class="er">${esc(F7.kerr[t.id])}</div>` : ''}` : `<div style="white-space:pre-wrap;font-size:12px;text-align:left;color:${t.kasem ? 'var(--text)' : 'var(--text3)'}">${t.kasem ? esc(t.kasem) : '—'}</div>${t.kasem_at ? `<div class="sb">${esc(t.kasem_at)}</div>` : ''}`)}</td>
         <td class="ed"><input type="date" class="p${er.includes('Plan') ? ' bad' : ''}" value="${esc(t.plan)}" min="${esc(d.today)}"></td>
         <td><button type="button" class="sv"${F7.dirty[t.id] && !F7.saving[t.id] ? '' : ' disabled'}>${F7.saving[t.id] ? '...' : 'Save'}</button>${er ? `<div class="er">${esc(er)}</div>` : ''}</td>
         <td class="xc" style="font-size:11px;color:var(--text3);white-space:nowrap">${t.updated_at ? esc((t.updated_by || '') + ' · ' + t.updated_at) : '—'}</td></tr>`; }).join('') + '</table>';
@@ -19288,7 +19300,7 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || ('API ' + res.status));
       t.kasem = (j.row && j.row.comment) || ''; t.kasem_at = (j.row && j.row.updated_at) || ''; F7.kdirty[t.id] = false; F7.kerr[t.id] = '';
-      toast("✓ บันทึก Comment By P'Kasem ของ " + t.id + ' แล้ว (ชีตส่งออกคอลัมน์ AB รอบถัดไป)');
+      toast("✓ บันทึก Comment P'Kasem ของ " + t.id + ' แล้ว (ชีตส่งออกคอลัมน์ AB รอบถัดไป)');
     } catch (e) { F7.kerr[t.id] = String(e.message || e); }
     F7.ksaving[t.id] = false; refreshTickets();
   }
@@ -20474,6 +20486,9 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .am2-why{border-radius:10px;padding:9px 12px;font-size:13.5px;line-height:1.55}
 .am2 details{border:1px solid #e2e8f0;border-radius:10px;padding:7px 12px}.am2 summary{cursor:pointer;font-size:13px;font-weight:600;color:#64748b;min-height:26px}
 .am2-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}.am2-foot .am-src{margin:0;flex:1 1 260px}
+.amos-col{white-space:pre-wrap;font-size:11.5px;line-height:1.5;text-align:left;background:var(--bg3);border-left:3px solid #2563eb;border-radius:4px;padding:6px 8px;max-height:130px;overflow:auto;min-width:300px;color:var(--text)}
+.amos-col.lo{border-left-color:#B23A3A}.amos-col.mid{border-left-color:#d97706}.amos-col.hi{border-left-color:#15803d}
+.amos-kc{font-size:11px;color:var(--text3);margin:5px 0 2px;text-align:left}
 .pm-h{display:flex;flex-wrap:wrap;gap:10px 0;padding:12px 22px;border-bottom:1px solid #e2e8f0}
 .pm-h div{flex:1 1 120px;padding:0 12px;border-left:1px solid #e2e8f0;display:grid}.pm-h div:first-child{border-left:0;padding-left:0}
 .pm-h span{font-size:11px;color:#64748b}.pm-h b{font-size:16px}.pm-h small{font-size:11px;color:#94a3b8}
