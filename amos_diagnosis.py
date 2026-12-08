@@ -548,6 +548,61 @@ def summary(gs_client, incs=None):
     return {"tickets": rows, "cat": CAT, "ai": ai_status(), "generated_at": bangkok_now().strftime("%Y-%m-%d %H:%M:%S")}
 
 
+_one_lock = threading.Lock()
+_inflight = set()
+
+
+def analyze_one(gs_client, inc):
+    """Claude reads one ticket right now (Log popup opened a ticket it has not read yet). Respects the daily budget.
+    -> the same payload as ticket(); 'ai_note' says why Claude did not run when it did not."""
+    inc = str(inc or "").strip().upper()
+    out = ticket(gs_client, inc)
+    d = out.get("diag")
+    if not d or d.get("source") == "ai" or not ai_enabled():
+        return out
+    today = bangkok_now().strftime("%Y-%m-%d")
+    if _ai["day"] != today:
+        _ai.update(day=today, usd=0.0, calls=0)
+    if _ai["usd"] >= _budget():
+        out["ai_note"] = "ใช้ AI ครบเพดานวันนี้แล้ว ($%.2f)" % _budget()
+        return out
+    with _one_lock:
+        if inc in _inflight:
+            out["ai_note"] = "Claude กำลังวิเคราะห์ใบนี้อยู่"
+            return out
+        _inflight.add(inc)
+    try:
+        payload = {"inc": d["inc"], "severity": d["sev"], "node": d["node"], "open_date": d["open"],
+                   "alarms": [{"time": a["t"], "sev": a["s"], "problem": a["p"], "text": a["x"]}
+                              for a in parse_alarms(_raw_text(gs_client, inc))]}
+        try:
+            res, usd = _call_claude(payload)
+        except Exception as e:
+            _ai["usd"] += getattr(e, "usd", 0.0)
+            _ai["calls"] += 1 if getattr(e, "usd", 0.0) else 0
+            _ai["last_error"] = str(e)[:300]
+            log.warning("AMOS AI (on demand) failed for %s: %s", inc, str(e)[:400])
+            out["ai_note"] = "Claude วิเคราะห์ไม่สำเร็จ: " + str(e)[:160]
+            out["ai"] = ai_status()
+            return out
+        _ai["usd"] += usd
+        _ai["calls"] += 1
+        at = bangkok_now().strftime("%Y-%m-%d %H:%M")
+        try:
+            _ai_ws(gs_client).append_row([inc, d["hash"], json.dumps(res, ensure_ascii=False), at, round(usd, 6)], value_input_option="RAW")
+        except Exception:
+            log.exception("AMOS AI cache write failed for %s", inc)
+        with _ai_lock:
+            rows = dict(_ai["rows"] or {})
+            rows[inc] = dict(res, hash=d["hash"], at=at)
+            _ai["rows"] = rows
+        out = ticket(gs_client, inc)
+        return out
+    finally:
+        with _one_lock:
+            _inflight.discard(inc)
+
+
 SITE_RE = re.compile(r"^([A-Z]{3}[A-Z0-9]\d{3})")
 
 

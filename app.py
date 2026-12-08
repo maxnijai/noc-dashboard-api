@@ -3684,6 +3684,22 @@ def api_amos_summary():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/amos/analyze', methods=['POST'])
+def api_amos_analyze():
+    """Claude reads one ticket now (called by the Log popup when the ticket has no AI result yet)."""
+    if not session.get('user_email'):
+        return jsonify({'error': 'กรุณาเข้าสู่ระบบก่อน'}), 403
+    tid = ((request.get_json(silent=True) or {}).get('ticket') or '').strip()
+    if not tid:
+        return jsonify({'error': 'missing ticket'}), 400
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        return jsonify(amos_diagnosis.analyze_one(gs_client, tid))
+    except Exception as e:
+        log.exception("amos analyze failed")
+        return jsonify({'error': str(e)}), 500
+
+
 @app.route('/api/amos/ai-run', methods=['POST'])
 def api_amos_ai_run():
     """Manual trigger of the Claude batch (same job the scheduler runs every 10 min)."""
