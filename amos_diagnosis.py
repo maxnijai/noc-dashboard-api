@@ -7,7 +7,7 @@ Two layers:
   2. Claude (optional): when ANTHROPIC_API_KEY is set, a background job sends every ticket whose alarm set is
      new or changed to Claude (AMOS_AI_MODEL, default claude-haiku-5-5). Results are cached in the realtime
      spreadsheet tab AMOS_Diagnosis so a restart does not pay again. Spend per Bangkok day is capped by
-     AMOS_AI_DAILY_USD (default 0.10). The rules still check the AI: when they disagree the card is marked
+     AMOS_AI_DAILY_USD (default 0.30). The rules still check the AI: when they disagree the card is marked
      medium confidence and both views are shown. No key, no credit or an API error -> the rules result is used.
 
 The service account needs Viewer access to AMOS_SHEET_ID.
@@ -99,7 +99,7 @@ PLAYBOOK = {
     "x2": ([("NOC เช็ค Transmission และไซต์ข้างเคียงที่ X2 ชี้", "X2/Xn = ลิงก์ไปไซต์อื่น ไม่ใช่อุปกรณ์ในไซต์นี้"), ("Monitor · ส่วนใหญ่หายเองเมื่อไซต์ข้างเคียงกลับมา", "")], []),
     "oth": ([("NOC อ่าน alarm ใน AMOS แล้วระบุต้นเหตุ", "")], []),
 }
-PROMPT_VER = "v2"
+PROMPT_VER = "v3"
 TITLE = {"pwr": "ไฟฟ้าที่ไซต์ผิดปกติ", "bat": "แบตเตอรี่ / Rectifier มีปัญหา", "cpri": "สาย Fiber (CPRI) จาก DU ไป RRU ขาด",
          "ber": "สัญญาณ Fiber (CPRI) แย่ · แสง SFP ต่ำ", "hw": "Radio/RRU เสีย", "vswr": "สาย Jumper/Feeder มีปัญหา (VSWR สูง)",
          "rx": "สายฝั่งรับ (RX) ไม่สมดุล", "ret": "ตัวปรับ Tilt (RET) มีปัญหา", "sync": "สัญญาณเวลา (GPS/Sync) หาย",
@@ -297,7 +297,10 @@ def diagnose(row):
     units = _hw_units(al) if prim == "hw" else []
     for u in units:
         parts.insert(0, ["r", (u["unit"] + " · " if u["unit"] else "") + u["pn"], "PNR " + u["pnr"] + " · ตัวเดิม SN " + u["sn"]])
-    alarms_key = PROMPT_VER + "|" + "|".join(a["t"] + a["p"] + a["x"][:80] for a in al)
+    # fingerprint = what decides the cause: alarms other than X2/Xn (no times, no neighbour ids) + the cells hit.
+    # A new X2 alarm or a re-run of AMOS with the same faults does not make Claude read the ticket again.
+    sig = sorted({a["p"] + "|" + re.sub(r"\s*AI:.*$", "", a["x"])[:90] for a in al if cat_of(a) != "x2" and not a["p"].startswith("Service ")})
+    alarms_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells)
     return {
         "inc": str(row.get("INC Number", "")).strip(), "sev": row.get("Severity", ""), "status": row.get("Status", ""),
         "owner": row.get("Owner", ""), "site": str(row.get("Site", "")).strip().upper(), "node": row.get("Node", ""),
@@ -352,7 +355,7 @@ def load(gs_client, use_cache=True):
 # ---------------------------------------------------------------------------
 PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่สรุป Alarm Ericsson (AMOS "alt") ให้ทีมภาคสนาม NOR1/NOR2 อ่านจบใน 10 วินาที
 
-อินพุต: JSON ของ 1 Ticket {inc, severity, node, open_date_th, alarms:[{time_utc, time_th, sev(M=Major m=minor w=warning), problem, text}]}
+อินพุต: JSON ของ 1 Ticket {inc, severity, site, node, open_date_th, alarms:[{time_utc, time_th, sev(M=Major m=minor w=warning), problem, text}]}
 เวลาใน AMOS เป็น UTC · time_th คือเวลาไทยแล้ว (UTC+7) ให้เทียบกับ open_date_th ด้วยเวลาไทยเท่านั้น
 
 วิธีอ่าน:
@@ -364,6 +367,15 @@ PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่�
 6. เซลล์ที่ล่มเป็นชื่อไซต์อื่น = ต้องไปไซต์นั้น (บอกใน where)
 7. VSWR inf / ReturnLoss 0 dB = สายหลุดหรือขาด · VSWR > 3 = เสีย
 8. ห้ามเดาสิ่งที่ไม่มีใน alarm · PN/SN/PNR ของ Radio ใส่ใน note ของอะไหล่เมื่อมีเท่านั้น
+
+9. รหัสไซต์จริงอยู่ในช่อง site ของอินพุต (เช่น CMIA011) · ชื่ออย่าง CMIA011T_2NB01 / CMIA011E_2NB01_S01 คือชื่อ Node/เซลล์ ไม่ใช่ไซต์ ห้ามเขียนเป็นไซต์
+10. ถ้ามีโค้ด P/S ต้องเลือกต้นเหตุตาม alarm ที่เป็น P เท่านั้น ห้ามเลือกต้นเหตุที่ขัดกับโค้ดนี้
+
+ตัวอย่างใบยากที่ NOC ตรวจแล้ว:
+- External Alarm ขึ้นพร้อมกันทุกพอร์ตในวินาทีเดียว (Main AC + Smoke + Battery Stolen + Controller Failure) → ไม่ใช่ไฟดับจริง สงสัยกล่อง Alarm/Controller หรือสาย Alarm หลุด · cause_key=pwr · confidence 30 · ให้ NOC โทรถามหน้างานก่อน
+- Input Power Failure ที่ RRU-3 และ RRU-4 พร้อมกัน แต่เซลล์ที่ล่มชื่อไซต์อื่น (เช่น MHS6221 บน Node MHS6217) → RRU อยู่ที่ไซต์ MHS6221 · where ต้องเป็นไซต์ MHS6221 · ต้นเหตุคือแหล่งจ่ายไฟร่วม ไม่ใช่ RRU เสียทั้ง 2 ตัว
+- HW Partial Fault ที่ RRU-5 และ VSWR inf ที่ RRU-5 พอร์ต A พร้อมกัน → เช็คสาย Jumper ก่อนเปลี่ยน RRU (สายหลุดทำให้ Radio ทำงานไม่ครบได้) · confidence 60–70
+- alarm ที่เลือกเป็นต้นเหตุเกิดหลังเปิด Ticket หลายชั่วโมง/หลายวัน และเซลล์ที่ล่มเกิดก่อนนั้น → อาจไม่ใช่ต้นเหตุของ Ticket นี้ · confidence < 50
 
 วิธีเขียน (สำคัญมาก):
 - title: ภาษาคนที่ช่างอ่านเข้าใจทันที ไม่เกิน 45 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น "สาย Fiber (CPRI) จาก DU ไป RRU ขาด", "Radio RRU-4 เสีย ส่งสัญญาณไม่ได้", "ไฟ AC ไซต์ดับ" ห้ามใส่ชื่อ MO เช่น FieldReplaceableUnit=, RiLink=
@@ -459,7 +471,7 @@ def _payload(gs_client, d):
     def th_open(s):
         m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}:\d{2})", str(s or ""))
         return "%s/%s %s" % (m.group(1).zfill(2), m.group(2).zfill(2), m.group(4)) if m else str(s or "")
-    return {"inc": d["inc"], "severity": d["sev"], "node": d["node"], "open_date_th": th_open(d["open"]),
+    return {"inc": d["inc"], "severity": d["sev"], "site": d.get("site") or site_of(d["node"]), "node": d["node"], "open_date_th": th_open(d["open"]),
             "alarms": [{"time_utc": a["t"], "time_th": _th_time(a["t"]), "sev": a["s"], "problem": a["p"], "text": a["x"]}
                        for a in parse_alarms(_raw_text(gs_client, d["inc"]))]}
 
@@ -504,7 +516,7 @@ def _call_claude(payload):
     body = json.dumps({
         "model": os.environ.get("AMOS_AI_MODEL", "claude-haiku-5-5"),
         "max_tokens": int(os.environ.get("AMOS_AI_MAX_TOKENS", "4000") or 4000),
-        "system": PROMPT,
+        "system": [{"type": "text", "text": PROMPT, "cache_control": {"type": "ephemeral"}}],   # same for every ticket -> cached
         "messages": [{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
     }).encode("utf-8")
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
@@ -515,7 +527,8 @@ def _call_claude(payload):
     except urllib.error.HTTPError as e:
         raise AIError("HTTP %s: %s" % (e.code, e.read().decode("utf-8", "replace")[:300]))
     u = res.get("usage", {}) or {}
-    usd = (u.get("input_tokens", 0) * AI_PRICE_IN + u.get("output_tokens", 0) * AI_PRICE_OUT) / 1e6
+    usd = (u.get("input_tokens", 0) * AI_PRICE_IN + u.get("output_tokens", 0) * AI_PRICE_OUT
+           + (u.get("cache_creation_input_tokens") or 0) * AI_PRICE_IN * 1.25 + (u.get("cache_read_input_tokens") or 0) * AI_PRICE_IN * 0.1) / 1e6
     text = "".join(b.get("text", "") for b in res.get("content", []) if b.get("type") == "text")
     j = _parse_json(text)
     if not isinstance(j, dict):
@@ -525,10 +538,10 @@ def _call_claude(payload):
 
 
 def _budget():
-    return float(os.environ.get("AMOS_AI_DAILY_USD", "0.10") or 0.10)
+    return float(os.environ.get("AMOS_AI_DAILY_USD", "0.30") or 0.30)
 
 
-def run_ai_batch(gs_client, max_items=60):
+def run_ai_batch(gs_client, max_items=150):
     """Background job: send new/changed tickets to Claude until the daily budget is used. Safe to call often."""
     if not ai_enabled():
         return {"enabled": False}
