@@ -45,6 +45,7 @@ import sa2_risk_live
 import pm_nodeb
 import intrusion
 import amos_diagnosis
+import usage_analytics
 import ofc_monitor
 import site_capacity
 import coverage_test
@@ -3723,6 +3724,48 @@ def run_amos_ai():
         log.exception("AMOS AI batch failed")
 
 
+@app.route('/api/usage/events', methods=['POST'])
+def api_usage_events():
+    """Usage tracker posts (every 60 s): kept in memory, written to the sheet by the 5-min job."""
+    if not session.get('user_email'):
+        return jsonify({'ok': False}), 403
+    try:
+        usage_analytics.record(session.get('user_email'), session.get('user_name'), request.get_json(silent=True) or {})
+    except Exception:
+        log.exception("usage record failed")
+    return jsonify({'ok': True})
+
+
+@app.route('/api/usage/report')
+def api_usage_report():
+    """Usage analytics page - only usage_analytics.ADMIN_EMAILS."""
+    if not usage_analytics.is_admin(session.get('user_email')):
+        return jsonify({'error': 'เฉพาะผู้ดูแลระบบ'}), 403
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        nav = [x for x in (request.args.get('nav') or '').split('|') if x][:60]
+        return jsonify(usage_analytics.report(gs_client, request.args.get('days', 7), nav))
+    except Exception as e:
+        log.exception("usage report failed")
+        return jsonify({'error': str(e)}), 500
+
+
+def run_usage_flush():
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        usage_analytics.flush(gs_client)
+    except Exception:
+        log.exception("usage flush job failed")
+
+
+def run_usage_cleanup():
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        usage_analytics.cleanup(gs_client)
+    except Exception:
+        log.exception("usage cleanup job failed")
+
+
 @app.route('/api/ticket-log/index')
 def api_ticket_log_index():
     """Ticket IDs that have a work order in the OWS GGS data tab (the blue dot of the 📂 Info button)."""
@@ -4494,6 +4537,8 @@ def start():
               id='p0_daily_snapshot', max_instances=1, coalesce=True, misfire_grace_time=7200, replace_existing=True)
     s.add_job(run_flag_daily_record, 'cron', hour=6, minute=0, timezone='Asia/Bangkok',
               id='flag_daily_record', max_instances=1, coalesce=True, misfire_grace_time=7200, replace_existing=True)
+    s.add_job(run_usage_flush, 'interval', minutes=5, id='usage_flush', max_instances=1, coalesce=True, misfire_grace_time=300, replace_existing=True)
+    s.add_job(run_usage_cleanup, 'cron', hour=2, minute=5, timezone='Asia/Bangkok', id='usage_cleanup', max_instances=1, coalesce=True, misfire_grace_time=7200, replace_existing=True)
     amos_diagnosis._ai['next_at'] = time.time() + 60
     s.add_job(run_amos_ai, 'interval', minutes=10, next_run_time=datetime.now() + timedelta(minutes=1),
               id='amos_ai', max_instances=1, coalesce=True, misfire_grace_time=600, replace_existing=True)
