@@ -264,6 +264,68 @@ def normalize_group_problem(v):
     return _GP_OLD_TO_NEW.get(v.strip(), v)
 
 
+# ---------------------------------------------------------------------------
+# Auto Group Problem (MAX, 8 Dec 2026): picks the Group Problem from what the team just wrote in Detail.
+# Only the lines that are NEW compared with the saved detail are read (teams add lines at the top or the bottom),
+# template lines ("Team on progress fixing/wait update from team") are ignored, and nothing is suggested when the
+# new text gives no reason. Spare part 1 vs 2 follows MAX's rule: "ไม่มี(ของ)ให้เบิก" = 2; "ของหมด / NO SPARE /
+# ไม่มีในพื้นที่ / ส่วนกลาง" = 1; "แจ้งเบิก / เตรียมเบิก" alone = 4. A work-at-height or theft value is not
+# turned into 4 by a plain "รอเบิก" (the height or the theft is still what holds the ticket). Rules are checked top to bottom; the first match wins.
+# ---------------------------------------------------------------------------
+_GP_TEMPLATE_RE = re.compile(r"Team on progress fixing/wait update from team", re.I)
+_GP_TODAY_RE = re.compile(r"(เข้าเปลี่ยน|เข้าแก้ไข)(ต่อ)?\s*วันนี้")
+_GP_NO_STOCK_RE = re.compile(r"no ?spare|ไม่มีของ|ของหมด", re.I)
+_GP_RULES = [
+    (r"รถ(รถ)?ชน|ก่อสร้าง|ขุด", "34.Fiber optic – Accident/Construction damage", "อุบัติเหตุ/ก่อสร้าง"),
+    (r"ขโมย|stolen", "26.Difficult work - Site equipment was stolen", "อุปกรณ์ถูกขโมย"),
+    (r"ของที่เบิก.*(ไม่มี|เสีย|ใช้ไม่ได้)|ของเสียก่อนเปลี่ยน|\bDOA\b", "3.Spare part - Damaged before replace", "ของที่เบิกมาใช้ไม่ได้"),
+    (r"ไม่มี(ของ)?ให้เบิก", "2.Spare part - Unavailable on hand", "ไม่มีของให้เบิก"),
+    (r"ในพื้นที่ไม่มี|ไม่มีของในพื้นที่|no ?spare|ของหมด|ยังไม่มีของ|ส่วนกลาง|รอจัดซื้อ", "1.Spare part - Unavailable from TRUE", "ไม่มีของ / แจ้งเบิกรอของ"),
+    (r"เบิก|รอเปลี่ยนอุปกรณ์|รอของ|รอ\s*sim", "4.Spare part - Awaiting replacement", "รอเบิก/รอเปลี่ยนอุปกรณ์"),
+    (r"สามารถเข้า.{0,20}ได้|ขอเลื่อน|เปิดประตู|นัด(เข้า|วัน)", "9.Site Access - Permission approved; awaiting entry schedule", "ได้รับอนุญาต รอวันเข้า"),
+    (r"ไม่อนุญาต|ตึกปิด|รปภ|ยื่นหนังสือ|ยื่นเอกสาร|ทหาร|โรงพยาบาล|รพ\.?\s", "8.Site Access - Requesting or pending approval", "ขออนุญาตเข้าพื้นที่"),
+    (r"BO-?RAN|back ?office|vendor", "16.External Support - Back office/Vendor", "รอ BO/Vendor"),
+    (r"\bPEA\b|กฟภ|การไฟฟ้า", "17.External Support - Other operators/Provider/MEA or PEA", "รอการไฟฟ้า"),
+    (r"solar|แสงแดด", "42.Others", "Solar off-grid"),
+    (r"ติด(แก้ไข|แต้ไข|งาน).{0,15}(เสี่ยง|SA\d|NSA\d|TT)|เสี่ยง\s*(TT|SA|NSA)", "40.Assignment - Reassign to higher priority incident", "ทีมติดงานที่สำคัญกว่า"),
+    (r"รอคิว|work ?load|ยังไม่ได้เข้า", "39.Assignment - Awaiting field-team assignment", "รอคิวทีม"),
+    (r"high loss", "37.Fiber optic - Multiple point high loss/degrade", "Fiber high loss"),
+]
+_GP_RULES = [(re.compile(rx, re.I), v, why) for rx, v, why in _GP_RULES]
+
+
+def _gp_lines(text):
+    return [ln.strip().strip("/").strip() for ln in str(text or "").splitlines()]
+
+
+def new_detail_text(new_detail, old_detail=""):
+    """The lines of new_detail that were not in old_detail (template lines and blanks dropped), joined with ' / '."""
+    old = {ln for ln in _gp_lines(old_detail) if ln}
+    return " / ".join(ln for ln in _gp_lines(new_detail) if ln and ln not in old and not _GP_TEMPLATE_RE.search(ln))
+
+
+def suggest_group_problem(new_detail, old_detail="", current=""):
+    """{'value', 'why', 'text'} when the newly written lines give a Group Problem that differs from `current`,
+    else None. Never moves a site-access / theft / work-at-height / fiber value back to Inprogress."""
+    text = new_detail_text(new_detail, old_detail)
+    if not text:
+        return None
+    cur = normalize_group_problem(current).strip()
+    value = why = None
+    if _GP_TODAY_RE.search(text) and re.match(r"^[1-4]\.", cur) and not _GP_NO_STOCK_RE.search(text):
+        value, why = "Inprogress", "ได้ของแล้ว ทีมเข้าแก้ไขวันนี้"
+    else:
+        for rx, v, w in _GP_RULES:
+            if rx.search(text):
+                value, why = v, w
+                break
+    if value == "4.Spare part - Awaiting replacement" and re.match(r"^(26|27)\.", cur):
+        return None
+    if not value or value == cur or value not in GROUP_PROBLEM_OPTIONS:
+        return None
+    return {"value": value, "why": why, "text": text[:200]}
+
+
 ACTION_TEAM_OPTIONS = ["OFC", "NODE", "SUP", "ENG Zone", "Special Team", "Planwork", "Track 7", "E//", "Other Vendor"]
 
 WORK_LOG_SHEET = "TicketWorkLog"

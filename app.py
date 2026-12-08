@@ -2450,6 +2450,20 @@ def api_pending_ticket_export_excel():
         log.exception("pending-ticket export-excel failed")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/api/group-problem/suggest', methods=['POST'])
+def api_group_problem_suggest():
+    """Live suggestion while the team types in Detail: {detail, old_detail, current} -> {suggest: {...} | null}.
+    Pure text rules, no Sheets read."""
+    import pending_ticket as _pt
+    p = request.get_json(silent=True) or {}
+    try:
+        sug = _pt.suggest_group_problem(str(p.get('detail') or '')[:5000], str(p.get('old_detail') or '')[:5000], str(p.get('current') or ''))
+    except Exception:
+        log.exception("group-problem suggest failed")
+        sug = None
+    return jsonify({'suggest': sug})
+
+
 @app.route('/api/pending-ticket/update', methods=['POST'])
 def api_pending_ticket_update():
     payload = request.get_json(silent=True) or {}
@@ -2491,8 +2505,27 @@ def api_pending_ticket_update():
     updated_by = session.get('user_name') or 'unknown'
     try:
         _, gs_client = get_drive_and_sheets_clients()
+        # Auto Group Problem: read what the team just added to Detail. The page has usually set the value already
+        # (gp_auto=true); a caller that did not (another table, a direct API call) gets it here, unless the person
+        # picked the value themselves (gp_manual=true) or changed it away from the saved one.
+        import pending_ticket as _pt
+        auto_gp = None
+        try:
+            old = _pt.load_work_log(gs_client).get(ticket_id) or {}
+            old_gp = old.get('group_problem') or ''
+            sug = _pt.suggest_group_problem(detail, old.get('detail') or '', old_gp)
+            if sug and not payload.get('gp_manual'):
+                if payload.get('gp_auto') and group_problem == sug['value']:
+                    auto_gp = sug
+                elif _pt.normalize_group_problem(group_problem) == _pt.normalize_group_problem(old_gp):
+                    fields['group_problem'] = sug['value']
+                    auto_gp = sug
+        except Exception:
+            log.exception("auto group problem skipped for %s", ticket_id)
+        if auto_gp:
+            updated_by = updated_by + ' (Auto-GP)'
         saved = save_work_log_entry(gs_client, ticket_id, fields, updated_by=updated_by)
-        return jsonify({'status': 'saved', 'row': saved})
+        return jsonify({'status': 'saved', 'row': saved, 'auto_group_problem': auto_gp})
     except Exception as e:
         log.exception("pending-ticket update failed")
         return jsonify({'error': str(e)}), 500
