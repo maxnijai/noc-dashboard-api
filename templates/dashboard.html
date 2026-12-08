@@ -853,6 +853,13 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 9c1.2-1.3 2.4-1.3 3.6 0s2.4 1.3 3.6 0 2.4-1.3 3.6 0" stroke="#58a6ff" stroke-width="1.4" stroke-linecap="round"/><path d="M2 12.5c1.2-1.3 2.4-1.3 3.6 0s2.4 1.3 3.6 0 2.4-1.3 3.6 0" stroke="#58a6ff" stroke-width="1.4" stroke-linecap="round" opacity=".5"/><path d="M8 1.5c1.8 2.1 3 3.9 3 5.3a3 3 0 11-6 0c0-1.4 1.2-3.2 3-5.3z" fill="#58a6ff"/></svg>
     NOR Monitoring
   </div>
+  {% if (session.user_email or '')|lower == 'saridphong_n@bbtec.co.th' %}
+  <div class="nav-section">Admin</div>
+  <div class="nav-item" onclick="showPage('usage')">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 14V9M6 14V5M10 14V7M14 14V2" stroke="#2563eb" stroke-width="1.6" stroke-linecap="round"/></svg>
+    การใช้งานแดชบอร์ด
+  </div>
+  {% endif %}
 
   <div style="margin-top:14px;padding:10px 12px;">
     <div style="padding:10px;border:1px solid var(--border);border-radius:var(--r);background:linear-gradient(180deg,#101722,#0d1117);display:flex;align-items:center;justify-content:center;min-height:160px;">
@@ -2789,6 +2796,64 @@ table.rank-tbl tr:last-child td { border-bottom:none; }
     <div class="it-flt" id="it-flt"></div>
     <div class="it-tw"><table><thead><tr><th>TICKETID</th><th>ประเภท</th><th>Severity</th><th>Priority</th><th>Region</th><th>จังหวัด</th><th>District</th><th>CINAME</th><th>SUBJECT</th><th>Create Time</th><th>Insert Time (GGS)</th><th>เปิดมาแล้ว</th><th>สถานะ OWS</th><th>ทีม</th></tr></thead><tbody id="it-tb"></tbody></table></div>
   </div>
+
+  {% if (session.user_email or '')|lower == 'saridphong_n@bbtec.co.th' %}
+  <!-- USAGE ANALYTICS (admin only: usage_analytics.ADMIN_EMAILS; the API checks again) -->
+  <div class="page" id="page-usage">
+    <style>
+      #page-usage.active { display:grid; gap:14px; padding:16px 20px 40px; min-width:0; }
+      #page-usage .us-hd { display:flex; flex-wrap:wrap; gap:8px 16px; justify-content:space-between; align-items:flex-end; }
+      #page-usage .us-hd h2 { margin:0; font-size:22px; }
+      #page-usage .us-hd p { margin:4px 0 0; color:var(--text3); font-size:12.5px; }
+      #page-usage .us-seg { display:flex; gap:4px; background:var(--bg3); border-radius:8px; padding:3px; }
+      #page-usage .us-seg button { font:inherit; font-size:13px; border:0; background:none; color:var(--text3); padding:6px 12px; border-radius:6px; cursor:pointer; }
+      #page-usage .us-seg button.on { background:var(--bg2); color:var(--text); font-weight:700; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+      #page-usage .us-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+      #page-usage .us-k { background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:10px 14px; min-width:0; }
+      #page-usage .us-k span { font-size:12px; color:var(--text3); } #page-usage .us-k b { display:block; font-size:24px; font-weight:800; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } #page-usage .us-k small { font-size:12px; color:var(--text3); }
+      #page-usage .us-c { background:var(--bg2); border:1px solid var(--border); border-radius:10px; padding:14px 16px; min-width:0; }
+      #page-usage .us-c h3 { margin:0 0 10px; font-size:14.5px; } #page-usage .us-c h3 span { font-weight:400; color:var(--text3); font-size:12px; }
+      #page-usage .us-g2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; } @media(max-width:1000px){ #page-usage .us-g2 { grid-template-columns:minmax(0,1fr); } }
+      #page-usage .us-br { display:grid; grid-template-columns:minmax(0,14em) minmax(0,1fr) 4.8em; gap:10px; align-items:center; font-size:13px; padding:3px 0; }
+      #page-usage .us-br .t { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+      #page-usage .us-br .m { height:13px; background:var(--bg3); border-radius:3px; overflow:hidden; } #page-usage .us-br .m i { display:block; height:100%; background:#2563eb; }
+      #page-usage .us-br .n { text-align:right; font-weight:700; font-variant-numeric:tabular-nums; } #page-usage .us-br .n small { display:block; font-weight:400; color:var(--text3); font-size:11px; }
+      #page-usage .us-hm { overflow-x:auto; } #page-usage .us-hm table { border-collapse:separate; border-spacing:3px; font-size:12px; width:auto !important; } #page-usage .us-hm td, #page-usage .us-hm th { border:0 !important; }
+      #page-usage .us-hm th { font-weight:600; color:var(--text3); font-size:11px; padding:2px 4px; white-space:nowrap; }
+      #page-usage .us-hm th.v { writing-mode:vertical-rl; transform:rotate(180deg); height:130px; text-align:left; vertical-align:bottom; }
+      #page-usage .us-hm td.u { white-space:nowrap; font-weight:600; padding-right:8px; font-size:12.5px; cursor:pointer; color:#2563eb; }
+      #page-usage .us-hm td.c { width:34px; height:28px; border-radius:4px; text-align:center; color:#fff; font-size:11px; font-variant-numeric:tabular-nums; }
+      #page-usage .us-hm td.z { background:var(--bg3); } #page-usage .us-hm td.tot { font-weight:700; padding-left:8px; white-space:nowrap; }
+      #page-usage .us-hr { display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); gap:2px; margin-top:6px; } #page-usage .us-hr i { display:block; height:26px; border-radius:3px; background:var(--bg3); }
+      #page-usage .us-hrl { display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); font-size:10px; color:var(--text3); text-align:center; margin-top:2px; }
+      #page-usage .us-ul { list-style:none; margin:0; padding:0; display:grid; gap:2px; font-size:13px; }
+      #page-usage .us-ul li { display:flex; justify-content:space-between; gap:10px; border-bottom:1px solid var(--border); padding:4px 0; } #page-usage .us-ul li span:last-child { color:var(--text3); white-space:nowrap; font-variant-numeric:tabular-nums; }
+      #page-usage .us-in { border-left:4px solid var(--c); background:var(--bg3); border-radius:0 8px 8px 0; padding:8px 12px; font-size:13px; margin-bottom:6px; } #page-usage .us-in b { color:var(--c); }
+      #page-usage .us-un { display:flex; flex-wrap:wrap; gap:6px; } #page-usage .us-un span { border:1px dashed #b45309; color:#b45309; border-radius:99px; padding:3px 10px; font-size:12px; }
+      #page-usage .us-empty { color:var(--text3); font-size:13px; padding:10px 0; }
+      @media(max-width:520px){ #page-usage .us-br { grid-template-columns:minmax(0,1fr) 4.8em; } #page-usage .us-br .m { grid-column:1/-1; grid-row:2; } }
+    </style>
+    <div class="us-hd"><div><h2>📊 การใช้งานแดชบอร์ด</h2><p id="us-sub">ใครใช้แท็บไหน ปุ่มไหน มากแค่ไหน · เห็นเฉพาะผู้ดูแล</p></div>
+      <div class="us-seg" id="us-rng"><button type="button" data-d="1">วันนี้</button><button type="button" data-d="7" class="on">7 วัน</button><button type="button" data-d="30">30 วัน</button></div></div>
+    <div id="us-err"></div>
+    <div class="us-kpis" id="us-kpis"></div>
+    <div class="us-g2">
+      <div class="us-c"><h3>แท็บที่ใช้มากที่สุด <span>· เวลาที่ดูจริง (หน้าต่างอยู่ด้านหน้า) · ขวาล่าง = ครั้งที่เปิด</span></h3><div id="us-tabs"></div></div>
+      <div class="us-c"><h3>ฟังก์ชันที่ใช้มากที่สุด <span>· จำนวนครั้งที่กด</span></h3><div id="us-feats"></div></div>
+    </div>
+    <div class="us-c"><h3>ใครใช้แท็บไหน <span>· นาที · สีเข้ม = ใช้มาก · คลิกชื่อเพื่อดูรายคน</span></h3><div class="us-hm" id="us-hm"></div></div>
+    <div class="us-c"><h3 id="us-uh">รายคน</h3><div class="us-g2">
+      <div><div style="font-size:12.5px;color:var(--text3)">ช่วงเวลาที่ใช้งาน (ชั่วโมงของวัน)</div><div class="us-hr" id="us-hr"></div><div class="us-hrl" id="us-hrl"></div>
+        <div style="font-size:12.5px;color:var(--text3);margin-top:12px">ฟังก์ชันที่ใช้บ่อย</div><ul class="us-ul" id="us-uf"></ul></div>
+      <div><div style="font-size:12.5px;color:var(--text3)">กิจกรรมล่าสุด</div><ul class="us-ul" id="us-ua"></ul></div></div></div>
+    <div class="us-g2">
+      <div class="us-c"><h3>ข้อสังเกตเพื่อปรับปรุง <span>· สรุปจากข้อมูลอัตโนมัติ</span></h3><div id="us-ins"></div></div>
+      <div class="us-c"><h3>ไม่มีใครใช้ใน 30 วัน <span>· พิจารณาย้าย/รวม/ตัดออก</span></h3><div class="us-un" id="us-unused"></div>
+        <h3 style="margin-top:14px">แท็บใน 📂 Info ที่ถูกเปิด</h3><div id="us-info"></div></div>
+    </div>
+    <div class="us-empty">เก็บ: เวลาที่เปิดดูแต่ละแท็บ, ปุ่มที่กด (ชื่อปุ่ม), ตัวกรองที่ใช้, มือถือ/คอม · ไม่เก็บรหัสผ่านและข้อความที่พิมพ์ · ชีต realtime แท็บ Usage_Daily (90 วัน) / Usage_Actions (30 วัน) · บันทึกลงชีตทุก 5 นาที</div>
+  </div>
+  {% endif %}
 
   <div class="page" id="page-loykrathong">
     <div class="lk-hero">
@@ -7570,6 +7635,7 @@ function renderFocusPriority(){
 }
 
 function showPage(id) {
+  try { if (window.__usagePage) window.__usagePage(id); } catch (e) {}
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
   const pg = document.getElementById('page-'+id);
   if (pg) pg.classList.add('active');
@@ -7598,6 +7664,7 @@ function showPage(id) {
   if (id==='generatortest') { setTimeout(()=>{ if (window.initGeneratorTestTab) window.initGeneratorTestTab(); },50); }
   if (id==='floodnan') { setTimeout(()=>{ if (window.initFloodNanTab) window.initFloodNanTab(); },50); }
   if (id==='intrusion') { setTimeout(()=>{ if (window.initIntrusionTab) window.initIntrusionTab(); },50); }
+  if (id==='usage') { setTimeout(()=>{ if (window.initUsageTab) window.initUsageTab(); },50); }
   if (id==='loykrathong') { setTimeout(()=>{ if (window.initLoyKrathongTab) window.initLoyKrathongTab(); },50); }
   toggleMobileSidebar(false); // picking a tab on mobile should close the drawer
 }
@@ -21249,6 +21316,112 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   };
   window.__itLineText = lineText;
 })();
+// ===== USAGE TRACKER (all users) + USAGE PAGE (admin) (begin) =====
+(function () {
+  var U = { page: '', views: {}, opens: {}, hours: {}, actions: [], filters: [], last: Date.now(), lastKey: '', lastAt: 0 };
+  function pname(id) { var n = document.querySelector('.nav-item[onclick*="showPage(\'' + id + '\')"]'); return n ? n.textContent.replace(/\s+/g, ' ').trim() : id; }
+  window.__usagePage = function (id) { if (id === 'usage') { U.page = ''; return; } U.page = pname(id); U.opens[U.page] = (U.opens[U.page] || 0) + 1; };
+  (function () { var a = document.querySelector('.page.active'); if (a && a.id && a.id !== 'page-usage') window.__usagePage(a.id.replace(/^page-/, '')); })();
+  ['mousemove', 'keydown', 'click', 'scroll', 'touchstart', 'wheel'].forEach(function (ev) { document.addEventListener(ev, function () { U.last = Date.now(); }, { passive: true, capture: true }); });
+  setInterval(function () {
+    if (!U.page || document.visibilityState !== 'visible' || Date.now() - U.last > 300000) return;
+    U.views[U.page] = (U.views[U.page] || 0) + 5; var h = new Date().getHours(); U.hours[h] = (U.hours[h] || 0) + 5;
+  }, 5000);
+  function label(el) {
+    if (el.classList.contains('noc-lg')) return '📂 Info';
+    if (el.dataset.nlTab) return 'Info → ' + ({ ows: 'OWS Log', pm: 'PM ไซต์', amos: 'AMOS' }[el.dataset.nlTab] || el.dataset.nlTab);
+    if (el.hasAttribute('data-p0agp-g')) return 'กดตัวเลข Aging ดูรายการ';
+    var t = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!t && el.title) t = el.title;
+    return t && t.length <= 40 ? t : '';
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('button,a,[role=tab],[data-p0agp-g],.ptk-chip');
+    if (!el || el.closest('.nav-item') || el.closest('#page-usage')) return;
+    var f = label(el); if (!f) return;
+    var k = f + '|' + U.page; if (k === U.lastKey && Date.now() - U.lastAt < 800) return;   // double click = 1
+    U.lastKey = k; U.lastAt = Date.now();
+    U.actions.push({ t: Date.now(), page: U.page || '(ทั่วไป)', feature: f });
+  }, true);
+  document.addEventListener('change', function (e) {
+    var s = e.target; if (!s || s.tagName !== 'SELECT' || s.closest('#page-usage')) return;
+    var lab = s.id || s.name || ''; var l = s.id && document.querySelector('label[for="' + s.id + '"]'); if (l) lab = l.textContent.trim();
+    var v = [].slice.call(s.selectedOptions || []).map(function (o) { return o.textContent.trim(); }).slice(0, 3).join(', ');
+    U.filters.push({ page: U.page, feature: lab.slice(0, 40), value: v.slice(0, 40) });
+  }, true);
+  function payload() {
+    var p = { views: U.views, opens: U.opens, hours: U.hours, actions: U.actions, filters: U.filters, mobile: innerWidth < 700 };
+    if (!Object.keys(U.views).length && !Object.keys(U.opens).length && !U.actions.length && !U.filters.length) return null;
+    U.views = {}; U.opens = {}; U.hours = {}; U.actions = []; U.filters = [];
+    return JSON.stringify(p);
+  }
+  function send(beacon) {
+    var b = payload(); if (!b) return;
+    if (beacon && navigator.sendBeacon) { navigator.sendBeacon('/api/usage/events', new Blob([b], { type: 'application/json' })); return; }
+    fetch('/api/usage/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: b, keepalive: true }).catch(function () { });
+  }
+  setInterval(function () { send(false); }, 60000);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') send(true); });
+  window.addEventListener('pagehide', function () { send(true); });
+
+  // ---- admin page ----
+  var R = { days: 7, data: null, sel: 0 };
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function fmt(sec) { var m = Math.round(sec / 60); return m >= 60 ? (m / 60).toFixed(1) + ' ชม.' : m + ' นาที'; }
+  function bars(rows, val, lab, sub) { var mx = Math.max.apply(null, rows.map(val).concat([1])); return rows.length ? rows.map(function (r) { return '<div class="us-br"><span class="t" title="' + esc(lab(r)) + '">' + esc(lab(r)) + '</span><span class="m"><i style="width:' + (val(r) / mx * 100) + '%"></i></span><span class="n">' + esc(sub ? sub(r)[0] : val(r)) + (sub && sub(r)[1] ? '<small>' + esc(sub(r)[1]) + '</small>' : '') + '</span></div>'; }).join('') : '<div class="us-empty">ยังไม่มีข้อมูลในช่วงนี้</div>'; }
+  function navNames() { return [].slice.call(document.querySelectorAll('.nav-item')).map(function (n) { return n.textContent.replace(/\s+/g, ' ').trim(); }).filter(function (x) { return x && x.indexOf('การใช้งานแดชบอร์ด') < 0; }); }
+  function load() {
+    if (!$('page-usage')) return;
+    $('us-sub').textContent = 'กำลังโหลด…';
+    fetch('/api/usage/report?days=' + R.days + '&nav=' + encodeURIComponent(navNames().join('|'))).then(function (r) { return r.json().then(function (j) { if (!r.ok || j.error) throw new Error(j.error || r.status); return j; }); })
+      .then(function (j) { R.data = j; R.sel = 0; $('us-err').innerHTML = ''; render(); })
+      .catch(function (e) { $('us-err').innerHTML = '<div class="us-c" style="color:#B23A3A">โหลดไม่สำเร็จ: ' + esc(e.message) + '</div>'; $('us-sub').textContent = ''; });
+  }
+  function render() {
+    var d = R.data, pages = d.pages || [], users = d.users || [], feats = d.features || [];
+    $('us-sub').textContent = 'ข้อมูลตั้งแต่ ' + d.since + ' · อัปเดต ' + d.generated_at + ' · เห็นเฉพาะผู้ดูแล';
+    var tot = users.reduce(function (a, u) { return a + u.seconds; }, 0), dv = d.device || {}, dvt = (dv.mobile || 0) + (dv.desktop || 0);
+    var fa = feats.filter(function (f) { return f.feature.indexOf('ตัวกรอง') !== 0 && f.feature.indexOf('Info →') !== 0; })[0];
+    $('us-kpis').innerHTML = [['ผู้ใช้งาน', users.length + ' คน', 'ที่เปิดดูในช่วงนี้'], ['เวลาใช้งานรวม', fmt(tot), users.length ? 'เฉลี่ย ' + fmt(tot / users.length) + '/คน' : ''],
+      ['แท็บอันดับ 1', pages[0] ? pages[0].page : '-', pages[0] ? fmt(pages[0].seconds) : ''], ['ฟังก์ชันอันดับ 1', fa ? fa.feature : '-', fa ? fa.count + ' ครั้ง' : ''],
+      ['ใช้บนมือถือ', dvt ? Math.round((dv.mobile || 0) * 100 / dvt) + '%' : '-', 'ของเวลาทั้งหมด']].map(function (k) { return '<div class="us-k"><span>' + k[0] + '</span><b title="' + esc(k[1]) + '">' + esc(k[1]) + '</b><small>' + esc(k[2]) + '</small></div>'; }).join('');
+    $('us-tabs').innerHTML = bars(pages, function (p) { return p.seconds; }, function (p) { return p.page; }, function (p) { return [fmt(p.seconds), p.opens + ' ครั้ง']; });
+    $('us-feats').innerHTML = bars(feats.slice(0, 15), function (f) { return f.count; }, function (f) { return f.feature; });
+    var cols = pages.map(function (p) { return p.page; }), mx = 1;
+    users.forEach(function (u) { cols.forEach(function (c) { mx = Math.max(mx, u.pages[c] || 0); }); });
+    $('us-hm').innerHTML = users.length ? '<table><tr><th></th>' + cols.map(function (c) { return '<th class="v">' + esc(c.length > 22 ? c.slice(0, 21) + '…' : c) + '</th>'; }).join('') + '<th></th></tr>' +
+      users.map(function (u, i) { return '<tr><td class="u" data-us-u="' + i + '">' + esc(u.name) + '</td>' + cols.map(function (c) { var v = u.pages[c] || 0, m = Math.round(v / 60); return v ? '<td class="c" title="' + esc(u.name + ' · ' + c + ' · ' + fmt(v)) + '" style="background:rgba(37,99,235,' + (0.15 + 0.85 * v / mx) + ')">' + m + '</td>' : '<td class="c z"></td>'; }).join('') + '<td class="tot">' + fmt(u.seconds) + '</td></tr>'; }).join('') + '</table>' : '<div class="us-empty">ยังไม่มีข้อมูล · ระบบเริ่มเก็บหลัง deploy และบันทึกลงชีตทุก 5 นาที</div>';
+    user();
+    $('us-unused').innerHTML = (d.unused_pages || []).concat(d.unused_features || []).map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') || '<span style="border-color:#15803d;color:#15803d">ทุกแท็บมีคนใช้</span>';
+    var info = feats.filter(function (f) { return f.feature.indexOf('Info →') === 0; }), it = info.reduce(function (a, f) { return a + f.count; }, 0);
+    $('us-info').innerHTML = it ? bars(info, function (f) { return Math.round(f.count * 100 / it); }, function (f) { return f.feature.replace('Info → ', ''); }, function (f) { return [Math.round(f.count * 100 / it) + '%', f.count + ' ครั้ง']; }) : '<div class="us-empty">ยังไม่มีการเปิดแท็บใน 📂 Info</div>';
+    var ins = [];
+    if (pages[0]) ins.push(['#2563eb', pages[0].page + ' ใช้มากที่สุด', fmt(pages[0].seconds) + ' (' + Math.round(pages[0].seconds * 100 / Math.max(1, tot)) + '% ของเวลาทั้งหมด)']);
+    if (fa) ins.push(['#2563eb', fa.feature + ' เป็นปุ่มที่กดบ่อยที่สุด', fa.count + ' ครั้ง → ควรวางให้เข้าถึงง่าย']);
+    if (it) { var am = info.filter(function (f) { return /AMOS/.test(f.feature); })[0]; ins.push(['#15803d', 'แท็บ AMOS ใน 📂 Info ถูกเปิด ' + (am ? Math.round(am.count * 100 / it) : 0) + '%', 'ของการเปิดแท็บใน Info ทั้งหมด']); }
+    if ((d.unused_pages || []).length) ins.push(['#b45309', (d.unused_pages || []).length + ' แท็บไม่มีใครเปิดใน 30 วัน', '→ พิจารณาซ่อนจากเมนู']);
+    if (dvt && (dv.mobile || 0) / dvt > 0.3) ins.push(['#b45309', 'ใช้บนมือถือ ' + Math.round((dv.mobile || 0) * 100 / dvt) + '%', '→ หน้าที่ใช้บ่อยควรออกแบบให้ดีบนมือถือ']);
+    $('us-ins').innerHTML = ins.length ? ins.map(function (x) { return '<div class="us-in" style="--c:' + x[0] + '"><b>' + esc(x[1]) + '</b> ' + esc(x[2]) + '</div>'; }).join('') : '<div class="us-empty">รอข้อมูลสักระยะ</div>';
+  }
+  function user() {
+    var u = (R.data.users || [])[R.sel];
+    if (!u) { $('us-uh').textContent = 'รายคน'; $('us-hr').innerHTML = ''; $('us-hrl').innerHTML = ''; $('us-uf').innerHTML = ''; $('us-ua').innerHTML = ''; return; }
+    $('us-uh').textContent = 'รายคน · ' + u.name;
+    var hx = Math.max.apply(null, u.hours.concat([1]));
+    $('us-hr').innerHTML = u.hours.map(function (v, k) { return '<i title="' + k + ':00 · ' + fmt(v) + '" style="' + (v ? 'background:rgba(37,99,235,' + (0.15 + 0.85 * v / hx) + ')' : '') + '"></i>'; }).join('');
+    $('us-hrl').innerHTML = u.hours.map(function (_, k) { return '<span>' + (k % 3 === 0 ? k : '') + '</span>'; }).join('');
+    $('us-uf').innerHTML = u.features.length ? u.features.map(function (f) { return '<li><span>' + esc(f[0]) + '</span><span>' + f[1] + ' ครั้ง</span></li>'; }).join('') : '<li><span>—</span><span></span></li>';
+    $('us-ua').innerHTML = u.recent.length ? u.recent.map(function (a) { return '<li><span>' + esc(a.feature) + ' <small style="color:var(--text3)">· ' + esc(a.page) + '</small></span><span>' + esc(a.t) + '</span></li>'; }).join('') : '<li><span>—</span><span></span></li>';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#us-rng button'); if (b) { document.querySelectorAll('#us-rng button').forEach(function (x) { x.classList.toggle('on', x === b); }); R.days = +b.dataset.d; load(); return; }
+    var u = e.target.closest && e.target.closest('[data-us-u]'); if (u && R.data) { R.sel = +u.dataset.usU; user(); $('us-uh').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  window.initUsageTab = load;
+})();
+// ===== USAGE (end) =====
+
 // ===== INTRUSION / DOOR ALARM (end) =====
 
 </script>
