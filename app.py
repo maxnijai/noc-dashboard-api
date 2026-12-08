@@ -3707,14 +3707,14 @@ def api_amos_ai_run():
         return jsonify({'error': 'กรุณาเข้าสู่ระบบก่อน'}), 403
     try:
         _, gs_client = get_drive_and_sheets_clients()
-        return jsonify(amos_diagnosis.run_ai_batch(gs_client, max_items=20))
+        return jsonify(amos_diagnosis.start_background(gs_client))
     except Exception as e:
         log.exception("amos ai run failed")
         return jsonify({'error': str(e)}), 500
 
 
 def run_amos_ai():
-    if not amos_diagnosis.ai_enabled():
+    if not amos_diagnosis.ai_enabled() or amos_diagnosis._ai.get('running'):
         return
     try:
         _, gs_client = get_drive_and_sheets_clients()
@@ -4494,7 +4494,8 @@ def start():
               id='p0_daily_snapshot', max_instances=1, coalesce=True, misfire_grace_time=7200, replace_existing=True)
     s.add_job(run_flag_daily_record, 'cron', hour=6, minute=0, timezone='Asia/Bangkok',
               id='flag_daily_record', max_instances=1, coalesce=True, misfire_grace_time=7200, replace_existing=True)
-    s.add_job(run_amos_ai, 'interval', minutes=10, next_run_time=datetime.now() + timedelta(minutes=3),
+    amos_diagnosis._ai['next_at'] = time.time() + 60
+    s.add_job(run_amos_ai, 'interval', minutes=10, next_run_time=datetime.now() + timedelta(minutes=1),
               id='amos_ai', max_instances=1, coalesce=True, misfire_grace_time=600, replace_existing=True)
     s.start()
     try:

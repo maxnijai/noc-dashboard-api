@@ -541,6 +541,24 @@ def _budget():
     return float(os.environ.get("AMOS_AI_DAILY_USD", "0.30") or 0.30)
 
 
+def start_background(gs_client):
+    """Starts a round now in its own thread (button "▶ เริ่มอ่านตอนนี้"); returns at once."""
+    if not ai_enabled():
+        return {"started": False, "reason": "ยังไม่ได้ตั้ง ANTHROPIC_API_KEY"}
+    if _ai["running"]:
+        return {"started": False, "reason": "กำลังอ่านอยู่แล้ว"}
+    def go():
+        try:
+            log.info("AMOS AI batch (manual): %s", run_ai_batch(gs_client))
+        except Exception:
+            log.exception("AMOS AI manual batch failed")
+        finally:
+            _ai["running"] = False
+    _ai["running"] = True
+    threading.Thread(target=go, daemon=True).start()
+    return {"started": True}
+
+
 def run_ai_batch(gs_client, max_items=150):
     """Background job: send new/changed tickets to Claude until the daily budget is used. Safe to call often."""
     if not ai_enabled():
@@ -551,7 +569,11 @@ def run_ai_batch(gs_client, max_items=150):
     with _lock:
         _cache["ts"] = 0.0          # read the newest AMOS run
     rules = {}
-    load(gs_client)
+    try:
+        load(gs_client)
+    except Exception:
+        _ai["running"] = False
+        raise
     with _lock:
         rules = dict(_cache["data"] or {})
     done = _ai_rows(gs_client)
@@ -559,43 +581,62 @@ def run_ai_batch(gs_client, max_items=150):
     todo.sort(key=lambda d: (0 if str(d["sev"]).startswith("SA") else 1, not d["unav"]))
     ws = None
     sent = fails = 0
-    _ai.update(running=True, run_at=time.time(), run_sent=0, run_todo=min(len(todo), max_items))
+    _ai.update(running=True, run_at=time.time(), next_at=time.time() + AI_EVERY_MIN * 60, run_sent=0, run_todo=min(len(todo), max_items))
     try:
         return _batch_loop(gs_client, todo, max_items, ws)
     finally:
         _ai["running"] = False
 
 
+AI_WORKERS = int(os.environ.get("AMOS_AI_WORKERS", "4") or 4)   # Claude calls in parallel (one call takes ~5-30 s)
+
+
+def _one(gs_client, d):
+    """Claude reads one ticket; the result is written to the sheet and made visible at once."""
+    res, usd = _call_claude(_payload(gs_client, d))
+    _ai["usd"] += usd
+    _ai["calls"] += 1
+    at = bangkok_now().strftime("%Y-%m-%d %H:%M")
+    with _ws_lock:
+        _ai_ws(gs_client).append_row([d["inc"], d["hash"], json.dumps(res, ensure_ascii=False), at, round(usd, 6)], value_input_option="RAW")
+    with _ai_lock:      # visible at once (progress + popup), without re-reading the sheet
+        rows = dict(_ai["rows"] or {})
+        rows[d["inc"].upper()] = dict(res, hash=d["hash"], at=at)
+        _ai["rows"] = rows
+
+
+_ws_lock = threading.Lock()
+
+
 def _batch_loop(gs_client, todo, max_items, ws):
-    sent = fails = 0
-    for d in todo[:max_items]:
-        if _ai["usd"] >= _budget():
-            break
+    from concurrent.futures import ThreadPoolExecutor
+    state = {"sent": 0, "fails": 0, "stop": False}
+    st_lock = threading.Lock()
+    _raw_text(gs_client, "")          # warm the raw-text cache once, not in every thread
+
+    def work(d):
+        if state["stop"] or _ai["usd"] >= _budget():
+            return
         try:
-            payload = _payload(gs_client, d)
-            res, usd = _call_claude(payload)
-            _ai["usd"] += usd
-            _ai["calls"] += 1
-            ws = ws or _ai_ws(gs_client)
-            ws.append_row([d["inc"], d["hash"], json.dumps(res, ensure_ascii=False), bangkok_now().strftime("%Y-%m-%d %H:%M"), round(usd, 6)],
-                          value_input_option="RAW")
-            sent += 1
-            fails = 0
-            _ai["run_sent"] = sent
-            with _ai_lock:      # make the result visible at once (progress + popup), without re-reading the sheet
-                rows = dict(_ai["rows"] or {})
-                rows[d["inc"].upper()] = dict(res, hash=d["hash"], at=bangkok_now().strftime("%Y-%m-%d %H:%M"))
-                _ai["rows"] = rows
+            _one(gs_client, d)
+            with st_lock:
+                state["sent"] += 1
+                state["fails"] = 0
+                _ai["run_sent"] = state["sent"]
         except Exception as e:
             _ai["usd"] += getattr(e, "usd", 0.0)       # a failed reply is still billed
             _ai["calls"] += 1 if getattr(e, "usd", 0.0) else 0
             _ai["last_error"] = str(e)[:300]
-            fails += 1
             log.warning("AMOS AI failed for %s: %s", d["inc"], str(e)[:400])
-            # stop the round early: 3 failures in a row means the next ones will fail the same way
-            if fails >= 3 or "credit" in str(e).lower() or "HTTP 401" in str(e) or "HTTP 403" in str(e) or "HTTP 404" in str(e):
-                break
-    return {"enabled": True, "sent": sent, "todo": len(todo), "usd_today": round(_ai["usd"], 4), "budget": _budget()}
+            with st_lock:
+                state["fails"] += 1
+                # stop the round: repeated failures mean the next ones will fail the same way
+                if state["fails"] >= 3 or "credit" in str(e).lower() or any(c in str(e) for c in ("HTTP 401", "HTTP 403", "HTTP 404")):
+                    state["stop"] = True
+
+    with ThreadPoolExecutor(max_workers=max(1, AI_WORKERS)) as ex:
+        list(ex.map(work, todo[:max_items]))
+    return {"enabled": True, "sent": state["sent"], "todo": len(todo), "usd_today": round(_ai["usd"], 4), "budget": _budget()}
 
 
 _raw = {"rows": None, "ts": 0.0}
@@ -627,9 +668,9 @@ def ai_status():
     rows = _ai["rows"] or {}
     st["total"] = len(data)
     st["done"] = sum(1 for inc, d in data.items() if (rows.get(inc) or {}).get("hash") == d["hash"])
-    if _ai["run_at"]:
+    if _ai.get("next_at"):
         from datetime import timedelta
-        st["next_run"] = (bangkok_now() + timedelta(seconds=max(0, _ai["run_at"] + AI_EVERY_MIN * 60 - time.time()))).strftime("%H:%M")
+        st["next_run"] = (bangkok_now() + timedelta(seconds=max(0, _ai["next_at"] - time.time()))).strftime("%H:%M")
     return st
 
 
