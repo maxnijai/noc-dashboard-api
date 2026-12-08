@@ -44,6 +44,7 @@ import sa2_risk
 import sa2_risk_live
 import pm_nodeb
 import intrusion
+import amos_diagnosis
 import ofc_monitor
 import site_capacity
 import coverage_test
@@ -3636,6 +3637,76 @@ def api_ggs_source():
         return jsonify({'error': str(e)}), 500
 
 
+@app.route('/api/amos/ticket')
+def api_amos_ticket():
+    """AMOS diagnosis of one ticket (Log popup, AMOS tab) + the site id for the PM tab."""
+    if not session.get('user_email'):
+        return jsonify({'error': 'กรุณาเข้าสู่ระบบก่อน'}), 403
+    tid = (request.args.get('ticket') or '').strip()
+    if not tid:
+        return jsonify({'error': 'missing ticket'}), 400
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        try:
+            out = amos_diagnosis.ticket(gs_client, tid)
+        except Exception as e:
+            log.exception("amos ticket failed")
+            out = {'found': False, 'error': 'อ่านชีต Auto_Alarms ไม่ได้: ' + str(e)[:150], 'ai': amos_diagnosis.ai_status()}
+        site = out['diag']['site'] if out.get('diag') else ''
+        if not site:
+            try:
+                import pending_ticket as _pt
+                for r in _pt.fetch_live_rows(gs_client):
+                    if str(r.get('TICKETID', '')).strip().upper() == tid.upper():
+                        site = amos_diagnosis.site_of(r.get('CINAME')) or amos_diagnosis.site_of(r.get('SITEID') or r.get('SITE_ID'))
+                        out['ci'] = str(r.get('CINAME', '') or '')
+                        break
+            except Exception:
+                log.exception("amos ticket: live row lookup failed")
+        out['site'] = site
+        return jsonify(out)
+    except Exception as e:
+        log.exception("amos ticket api failed")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/amos/summary', methods=['GET', 'POST'])
+def api_amos_summary():
+    """Root-cause counts for a list of tickets (POST {tickets:[...]}) or every ticket AMOS has read (GET)."""
+    if not session.get('user_email'):
+        return jsonify({'error': 'กรุณาเข้าสู่ระบบก่อน'}), 403
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        incs = (request.get_json(silent=True) or {}).get('tickets') if request.method == 'POST' else None
+        return jsonify(amos_diagnosis.summary(gs_client, incs))
+    except Exception as e:
+        log.exception("amos summary failed")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/amos/ai-run', methods=['POST'])
+def api_amos_ai_run():
+    """Manual trigger of the Claude batch (same job the scheduler runs every 10 min)."""
+    if not session.get('user_email'):
+        return jsonify({'error': 'กรุณาเข้าสู่ระบบก่อน'}), 403
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        return jsonify(amos_diagnosis.run_ai_batch(gs_client, max_items=20))
+    except Exception as e:
+        log.exception("amos ai run failed")
+        return jsonify({'error': str(e)}), 500
+
+
+def run_amos_ai():
+    if not amos_diagnosis.ai_enabled():
+        return
+    try:
+        _, gs_client = get_drive_and_sheets_clients()
+        log.info("AMOS AI batch: %s", amos_diagnosis.run_ai_batch(gs_client))
+    except Exception:
+        log.exception("AMOS AI batch failed")
+
+
 @app.route('/api/ticket-log')
 def api_ticket_log():
     """Work-order event log (Summary Details column of the GGS "data" tab) for one ticket - used by the Log button."""
@@ -4384,6 +4455,8 @@ def start():
               id='p0_daily_snapshot', max_instances=1, coalesce=True, misfire_grace_time=7200, replace_existing=True)
     s.add_job(run_flag_daily_record, 'cron', hour=6, minute=0, timezone='Asia/Bangkok',
               id='flag_daily_record', max_instances=1, coalesce=True, misfire_grace_time=7200, replace_existing=True)
+    s.add_job(run_amos_ai, 'interval', minutes=10, next_run_time=datetime.now() + timedelta(minutes=3),
+              id='amos_ai', max_instances=1, coalesce=True, misfire_grace_time=600, replace_existing=True)
     s.start()
     try:
         # Preload the site sheet in the background so the first page view already has Site Type.
