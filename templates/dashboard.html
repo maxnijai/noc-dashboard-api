@@ -3443,19 +3443,24 @@ let P0ST = { sel: '' };
 // ===== PM NODEB (begin) - 🛠 PM button (Mobile SA1-4 / NSA3-4 tickets) + infrastructure panel + Excel import =====
 (function () {
   var PMN = { idx: null, meta: null, loading: null, cur: null, tab: 0 };
-  var SITE_RE = /(?:^|[^A-Z0-9])([A-Z]{3}\d{4})(?!\d)/g;
+  var SITE_RE = /(?:^|[^A-Z0-9])([A-Z]{3}[A-Z0-9]\d{3})(?!\d)/g;
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function cands(ci, subj) { var out = []; [ci, subj].forEach(function (s) { var m, t = String(s || '').toUpperCase(); SITE_RE.lastIndex = 0; while ((m = SITE_RE.exec(t))) if (out.indexOf(m[1]) < 0) out.push(m[1]); }); return out; }
   function siteOf(ci, subj) { var c = cands(ci, subj); if (!PMN.idx) return { site: c[0] || '', state: 'pend' }; for (var i = 0; i < c.length; i++) if (PMN.idx.has(c[i])) return { site: c[i], state: 'has' }; return { site: c[0] || '', state: 'no' }; }
   function label(st) { return st === 'no' ? '🛠 ไม่มีผล PM' : '🛠 PM'; }
   function title(r) { return r.state === 'has' ? 'ดูผล PM ของ ' + r.site : r.state === 'no' ? 'ไม่มีผล PM' + (r.site ? ' ของ ' + r.site : ' (ไม่พบรหัสไซต์ใน CINAME / SUBJECT)') : 'กำลังโหลดข้อมูล PM…'; }
   // Button html for a ticket row (callers render it only for Mobile SA1-4 / NSA3-4 tickets).
-  window.pmBtnHtml = function (ci, subj) {
+  // The separate 🛠 PM button is merged into the 📂 Info button (Log popup, PM tab): callers keep calling this, it now draws nothing.
+  window.pmSiteOf = function (txt) { load(); return siteOf('', txt); };
+  window.pmReady = function () { return load(); };
+  window.pmBtnHtml = function (ci, subj) { load(); return ''; };
+  window.pmBtnHtmlOld = function (ci, subj) {
     load();
     var r = siteOf(ci, subj);
     return '<button type="button" class="noc-pm ' + r.state + '" data-pm-ci="' + esc(ci || '') + '" data-pm-subj="' + esc(subj || '') + '" data-pm-site="' + esc(r.site) + '" title="' + esc(title(r)) + '">' + label(r.state) + '</button>';
   };
   function refreshBtns() {
+    if (window.nocInfoRefresh) window.nocInfoRefresh();
     document.querySelectorAll('.noc-pm').forEach(function (b) {
       var r = siteOf(b.dataset.pmCi, b.dataset.pmSubj);
       b.className = 'noc-pm ' + r.state; b.dataset.pmSite = r.site; b.title = title(r); b.textContent = label(r.state);
@@ -20417,8 +20422,10 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 </script>
 
 <style>
-.noc-lg{display:inline-block;vertical-align:middle;margin-left:6px;padding:0 7px;height:18px;line-height:16px;font-size:10px;font-weight:700;letter-spacing:.02em;color:#2563eb;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;cursor:pointer}
-.noc-lg::before{content:"Log"}.noc-lg:hover{background:#2563eb;color:#fff}
+.noc-lg{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;margin-left:6px;padding:0 7px 0 6px;height:19px;font-size:10.5px;font-weight:700;letter-spacing:.01em;color:#1e40af;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;cursor:pointer;white-space:nowrap;font-family:inherit}
+.noc-lg:hover{background:#dbeafe;border-color:#93c5fd}
+.noc-lg .nd{display:inline-block;width:6px;height:6px;border-radius:50%;background:#cbd5e1;margin-left:1px}.noc-lg .nd:first-of-type{margin-left:3px}
+.noc-lg .nd.lg{background:#2563eb}.noc-lg .nd.pm{background:#16a34a}.noc-lg .nd.a-h{background:#15803d}.noc-lg .nd.a-m{background:#d97706}.noc-lg .nd.a-l{background:#dc2626}
 #nl-ov{position:fixed;inset:0;z-index:2147483000;background:rgba(15,23,42,.55);display:none;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
 #nl-ov.on{display:flex}
 #nl-box{width:min(900px,100%);background:#fff;color:#0f172a;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);overflow:hidden;font-family:inherit}
@@ -20722,6 +20729,33 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     }
   });
   window.__nlAmLine = function () { return LG.am && LG.am.diag ? amLine(LG.am.diag) : ''; };
+  // ---- 📂 Info button: one button for OWS Log + PM + AMOS, with 3 dots telling what each tab has ----
+  var IDX = { log: null, amos: null, at: 0, busy: false };
+  function infoLoad() {
+    if (IDX.busy || (IDX.at && Date.now() - IDX.at < 300000)) return;
+    IDX.busy = true;
+    var a = fetch('/api/ticket-log/index').then(function (r) { return r.json(); }).then(function (j) { IDX.log = new Set(j.tickets || []); }).catch(function () { });
+    var b = fetch('/api/amos/summary').then(function (r) { return r.json(); }).then(function (j) { var m = {}; (j.tickets || []).forEach(function (t) { m[String(t.inc).toUpperCase()] = t.pct; }); IDX.amos = m; }).catch(function () { });
+    var c = window.pmReady ? window.pmReady() : Promise.resolve();
+    Promise.all([a, b, c]).then(function () { IDX.busy = false; IDX.at = Date.now(); window.nocInfoRefresh(); });
+  }
+  function infoPaint(b) {
+    infoLoad();
+    var tid = String(b.dataset.lg || '').toUpperCase(), row = b.closest('tr') || b.parentNode;
+    var hasLog = IDX.log ? IDX.log.has(tid) : null;
+    var near = row && row.querySelectorAll ? [].slice.call(row.querySelectorAll('td'), 0, 4).map(function (x) { return x.textContent; }).join(' ') : (row ? row.textContent : '');
+    var pm = window.pmSiteOf ? window.pmSiteOf(near) : { state: 'pend', site: '' };
+    var pct = IDX.amos ? IDX.amos[tid] : undefined;
+    var aCls = pct == null ? '' : pct >= 75 ? ' a-h' : pct >= 50 ? ' a-m' : ' a-l';
+    var key = [hasLog, pm.state, pct].join('|');
+    if (b.dataset.k === key) return;
+    b.dataset.k = key;
+    b.innerHTML = '📂 Info<i class="nd' + (hasLog ? ' lg' : '') + '"></i><i class="nd' + (pm.state === 'has' ? ' pm' : '') + '"></i><i class="nd' + aCls + '"></i>';
+    b.title = 'เปิดข้อมูล Ticket ' + b.dataset.lg + '\n● OWS Log: ' + (hasLog == null ? 'กำลังตรวจ…' : hasLog ? 'มี' : 'ไม่พบ') +
+      '\n● PM ไซต์: ' + (pm.state === 'has' ? 'มีผล PM (' + pm.site + ')' : pm.state === 'pend' ? 'กำลังตรวจ…' : 'ไม่มีผล PM') +
+      '\n● AMOS: ' + (IDX.amos == null ? 'กำลังตรวจ…' : pct == null ? 'ไม่มีข้อมูล' : 'ความเชื่อมั่น ' + pct + '%');
+  }
+  window.nocInfoRefresh = function () { document.querySelectorAll('.noc-lg').forEach(infoPaint); };
   function decorate(root) {
     var cells = root.nodeType === 1 ? (root.matches('td,th') ? [root] : []).concat([].slice.call(root.querySelectorAll('td'))) : [];
     for (var i = 0; i < cells.length; i++) {
@@ -20733,7 +20767,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
         if (f && (f.nodeType === 3 || f.nodeType === 1) && TKT.test((f.textContent || '').trim())) { tx = f.textContent.trim(); anchor = f; }
       }
       if (!anchor) continue;
-      var b = document.createElement('button'); b.type = 'button'; b.className = 'noc-lg'; b.dataset.lg = tx; b.title = 'ดู Log (Summary Details) ของ ' + tx; if (anchor === c.lastChild) c.appendChild(b); else anchor.parentNode.insertBefore(b, anchor.nextSibling);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'noc-lg'; b.dataset.lg = tx; infoPaint(b); if (anchor === c.lastChild) c.appendChild(b); else anchor.parentNode.insertBefore(b, anchor.nextSibling);
     }
   }
   var q = [], tm = 0;
