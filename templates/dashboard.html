@@ -9103,14 +9103,20 @@ function renderPivot(ft) {
     row.__gpT = setTimeout(async () => {
       const sel = row.querySelector('.ptk-group-problem'), ta = row.querySelector('.ptk-detail');
       const cur = gpOrig(row);
-      let sug = null;
+      let sug = null, newText = '';
       try {
         const r = await fetch('/api/group-problem/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ detail: ta.value, old_detail: ta.defaultValue, current: cur }) });
-        sug = (await r.json()).suggest;
+        const j = await r.json(); sug = j.suggest; newText = j.known ? '' : (j.new_text || '');
       } catch (e) { return; }
       if (row.__gpManual) return;
-      if (!sug) { if (row.__gpAuto) { sel.value = cur; gpClear(row); } return; }
+      if (!sug) {
+        if (row.__gpAuto) sel.value = cur;
+        gpClear(row);
+        // the team wrote something new but no rule knows it: say so, so nobody waits for a change that will not come
+        if (newText) gpNote(row, '<span class="ptk-gp-why">🤖 ยังไม่รู้จักคำนี้ · ถ้าต้องเปลี่ยน Group Problem กรุณาเลือกเอง</span>');
+        return;
+      }
       row.__gpAutoFrom = cur; row.__gpAuto = sug.value; sel.value = sug.value;
       sel.classList.add('ptk-gp-on'); sel.style.outline = ''; sel.style.background = '';
       gpNote(row, '<span class="ptk-gp-pill">✨ Auto</span><span class="ptk-gp-why">' + gpEsc(sug.why) + ' · เดิม: ' +
@@ -20597,6 +20603,54 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .am-src{font-size:12px;color:#64748b;margin-top:6px}
 .am-why{font-size:12.5px;padding:6px 10px;border-left:3px solid #94a3b8;background:#f8fafc;border-radius:0 6px 6px 0}
 .am-btn{font:inherit;font-size:13.5px;border:0;background:#0f172a;color:#fff;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;justify-self:start}
+.a4{padding:16px 20px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;background:var(--bg2);color:var(--text)}
+.a4 .tid{font-size:13px;color:var(--text2);font-variant-numeric:tabular-nums}
+.a4 h3{margin:2px 0 0;font-size:23px;line-height:1.3;color:var(--red);text-wrap:balance}
+.a4-pct{display:inline-block;margin-top:6px;font-weight:800;border-radius:999px;padding:2px 12px;font-size:14px}
+.a4-b3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.a4-bx{border:1px solid var(--border);border-radius:10px;padding:9px 12px;min-width:0}.a4-bx small{display:block;color:var(--text2);font-size:12px}.a4-bx b{display:block;font-size:16px}
+.a4-bx.imp{background:var(--amber-bg);border-color:transparent}.a4-bx.imp b{color:var(--amber)}
+.a4-mtag{display:inline-block;margin:4px 0 2px;background:#1e293b;color:#fff;font-weight:800;font-size:14px;border-radius:7px;padding:2px 9px}
+.a4-cell{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800;font-size:13px;margin-top:2px;word-break:break-all}
+.a4-warn{background:var(--amber-bg);color:var(--amber);border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:600}
+.a4-dg{border:2px solid var(--border);border-radius:14px;padding:14px}
+.a4-dt{font-size:17px;font-weight:800;margin-bottom:10px}.a4-dt span{color:var(--red)}
+.a4-ch{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center}
+.a4-unit{border:3px solid var(--green);border-radius:12px;padding:12px 14px;text-align:center;background:var(--green-bg)}
+.a4-un{font-size:21px;font-weight:900}.a4-us{font-size:12px;color:var(--text2);font-variant-numeric:tabular-nums}.a4-uok{font-weight:800;color:var(--green);margin-top:4px}
+.a4-unit.bad{border-color:#dc2626;background:var(--red-bg)}.a4-unit.bad .a4-uok{color:#dc2626}
+.a4-rows{display:grid;gap:8px}
+.a4-row{display:grid;grid-template-columns:44px minmax(0,1fr) 30px 64px;gap:8px;align-items:center}
+.a4-port{height:38px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:18px;background:var(--green);color:#fff}
+.a4-wire{height:6px;border-radius:3px;background:var(--green);position:relative}
+.a4-ant{font-size:20px;text-align:center}.a4-st{font-weight:800;color:var(--green);font-size:14px}
+.a4-row.bad .a4-port{background:#dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.25)}
+.a4-row.bad .a4-wire{background:repeating-linear-gradient(90deg,#dc2626 0 12px,transparent 12px 20px)}
+.a4-row.bad .a4-st{color:#dc2626;font-size:15px}.a4-row.bad .a4-ant{opacity:.35}
+.a4-cut{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#dc2626;color:#fff;font-weight:900;font-size:13px;border-radius:999px;padding:2px 10px;white-space:nowrap;letter-spacing:.06em}
+.a4-okl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.a4-okl div{flex:1 1 150px;background:var(--green-bg);border-radius:10px;padding:8px 10px;font-size:14px;text-align:center}.a4-okl b{color:var(--green)}
+.a4-steps{background:var(--green-bg);border-radius:12px;padding:12px 14px}
+.a4-sec{font-weight:800;font-size:15px;margin-bottom:8px}.a4-steps .a4-sec{color:var(--green2)}
+.a4-nl{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:8px}
+.a4-nl li{counter-increment:n;display:flex;gap:10px;align-items:flex-start;background:var(--bg2);border-radius:10px;padding:9px 11px;font-size:15px}
+.a4-nl li::before{content:counter(n);flex:0 0 26px;width:26px;height:26px;border-radius:50%;background:var(--green2);color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}
+.a4-nl li>div{flex:1;min-width:0}.a4-nl small{display:block;color:var(--text2);font-size:12.5px}
+.a4-prep{border:2px solid var(--blue);border-radius:14px;padding:12px 14px;background:var(--blue-bg)}
+.a4-ph{font-weight:900;font-size:17px;margin-bottom:8px}
+.a4-pg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.a4-pg div{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:10px;text-align:center}
+.a4-pg b{display:block;font-size:15px}.a4-pg small{display:block;color:var(--text2);font-size:12px}
+.a4-pg .c{border:2px dashed var(--amber)}
+.a4-why{border:1px solid var(--border);border-radius:12px;padding:10px 14px;display:grid;gap:6px;font-size:14px}
+.a4-why .src{font-size:11.5px;font-weight:800;color:var(--blue);letter-spacing:.04em;margin-right:6px}
+.a4-aln{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px}
+.a4-noc{background:var(--purple-bg);border-radius:12px;padding:10px 14px;font-size:14.5px}.a4-noc b{color:var(--purple)}
+.a4-tl{width:100%;border-collapse:collapse;font-size:12.5px}.a4-tl td{padding:4px 6px;border-top:1px solid var(--border);vertical-align:top}
+.a4-tl .on{color:#dc2626;font-weight:700}.a4-tl .fl{color:var(--amber);font-weight:700}
+.a4 details{border:1px solid var(--border);border-radius:10px;padding:7px 12px}.a4 summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--text2);min-height:26px}
+.a4-acts{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:640px){.a4-b3{grid-template-columns:1fr}.a4-ch{grid-template-columns:1fr}}
 .am2{padding:16px 22px 20px;display:grid;gap:14px}
 .am2-hd{display:flex;gap:12px;align-items:flex-start}.am2-ic{font-size:28px;line-height:1}
 .am2-hd h3{margin:0;font-size:21px;line-height:1.25}
@@ -20766,6 +20820,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   }
   function amHl(s) { return esc(s).replace(/(P:\d+-&gt;[\d,]+|S:\d+-&gt;\d+|VSWR [\w.]+|ReturnLoss [\d.]+ dB|RX-LOW PWR|No signal|"PN":"[^"]*")/g, '<mark>$1</mark>'); }
   function amLine(d) {
+    if (d.line) return d.line;
     var parts = (d.parts || []).filter(function (p) { return p[0] !== 't'; }).map(function (p) { return p[1] + (p[2] ? ' ' + p[2] : ''); });
     var pct = d.pct == null ? 0 : d.pct;
     return (pct < 50 ? '⏸ ความเชื่อมั่น ' + pct + '% · รอ NOC ยืนยันก่อนสั่งงาน\n\n' : '') + '🩺 ' + d.inc + ' · ' + d.sev +
@@ -20801,18 +20856,60 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     if (LG.am.ai && LG.am.ai.enabled) src += amProgress(LG.am.ai, d.source !== 'ai');
     var cells = (d.cell_names || []).map(function (x) { return x.replace(/^[A-Za-z]+=/, ''); });
     var where = d.where || ('ไซต์ ' + (d.site || '-')), whereSub = d.where_sub || (d.det[d.prim] || [])[0] || '';
-    return '<div class="am2">' +
-      '<div class="am2-hd"><span class="am2-ic">' + c[0] + '</span><div><h3>' + esc(d.title || c[1]) + '</h3>' + (d.tech ? '<div class="am2-tech">' + esc(d.tech) + '</div>' : '') +
-      '<div class="am2-cf" title="คะแนนประเมินจากหลักฐานใน AMOS (ไม่ใช่ความแม่นยำที่วัดจากผลแก้หน้างาน)"><span>ความเชื่อมั่น<b style="color:' + col + '">' + pct + '%</b></span><span class="am2-bar"><i style="width:' + pct + '%;background:' + col + '"></i></span></div></div></div>' +
-      '<div class="am2-tiles"><div class="am2-t"><span>📍 ไปที่ไหน</span><b>' + esc(where) + '</b><small>' + esc(whereSub) + '</small></div>' +
-      '<div class="am2-t' + (d.cells ? ' red' : '') + '"><span>⚠️ ผลกระทบ</span><b>' + esc(d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์') + '</b><small>' + esc(cells.slice(0, 3).join(' · ') + (cells.length > 3 ? ' +' + (cells.length - 3) : '')) + '</small></div>' +
-      '<div class="am2-t"><span>🎯 จุดเสีย</span><div class="am2-ch">' + CH.map(function (n, i) { return (i ? '<em>›</em>' : '') + '<i class="' + (i === pos ? 'x' : '') + '">' + n + '</i>'; }).join('') + '</div></div></div>' +
-      '<div><h4>ทำ ' + (d.steps || []).length + ' ขั้น</h4><ol class="am2-st">' + (d.steps || []).map(function (x, i, a) { var t = Array.isArray(x) ? x : [x, '']; return '<li class="' + (i === a.length - 1 && /เปลี่ยน/.test(t[0]) ? 'rep' : '') + '"><div>' + esc(t[0]) + (t[1] ? '<small>' + esc(t[1]) + '</small>' : '') + '</div></li>'; }).join('') + '</ol></div>' +
-      ((d.parts || []).length ? '<div><h4>เอาของไป</h4><div class="am2-chips">' + d.parts.map(function (p) { return '<span class="am2-chip ' + (p[0] === 'r' ? 'r' : p[0] === 'c' ? 'c' : '') + '">' + (p[0] === 'r' ? '🔁 ' : p[0] === 'c' ? '🧰 ' : '🔧 ') + esc(p[1]) + (p[2] ? '<small>' + esc(p[2]) + '</small>' : '') + '</span>'; }).join('') + '</div></div>' : '') +
-      '<div class="am2-why" style="background:' + pctBg(pct) + '"><b style="color:' + col + '">ทำไม ' + pct + '%:</b> ' + esc(d.why || '') + '</div>' +
-      '<details><summary>ดูหลักฐานจาก AMOS (' + (d.evidence || []).length + ' alarm · เวลาไทย) ▸</summary><div class="am-ev" style="margin-top:8px">' + (d.evidence || []).map(function (a) { return esc(a.t + ' ' + a.s + ' ' + a.p + '  ') + amHl(a.x); }).join('\n') +
-      (d.cats.length > 1 ? '\n+ พบร่วม: ' + esc(d.cats.filter(function (k) { return k !== d.prim; }).map(function (k) { return (LG.am.cat[k] || ['', k])[1]; }).join(' · ')) : '') + '<br><span style="color:#94a3b8">ตรวจ AMOS ' + esc(d.checked || '') + '</span></div></details>' +
-      '<div class="am2-foot"><div class="am-src">' + src + '</div><button class="am-btn" type="button" data-nl-line>📋 Copy ส่ง LINE</button></div></div>';
+    return amCard(d, c, pct, col, src, cells);
+  }
+  function amCard(d, c, pct, col, src, cells) {
+    var al = [], ev = d.evidence || [];
+    ev.forEach(function (a) { if (!/^Service /.test(a.p) && al.indexOf(a.p) < 0) al.push(a.p); });
+    var u = (d.units_sdi || [])[0], fu = d.fault_unit || '', fp = d.fault_port || '', ports = d.fault_ports || [];
+    var mism = (d.data_warn || []).filter(function (w) { return /Node อื่น|IP ไม่ตรง|ไซต์/.test(w); });
+    var h = '<div class="a4" id="a4-card">';
+    h += '<div><div class="tid">' + esc(d.inc + ' · ' + d.sev + ' · ' + (d.node || '')) + '</div><h3>' + esc(d.title || c[1]) + '</h3>' +
+      '<span class="a4-pct" style="color:' + col + ';background:' + pctBg(pct) + '">ความเชื่อมั่น ' + pct + '%</span>' + (pct < 50 ? ' <b style="color:#b45309">⏸ รอ NOC ยืนยันก่อนสั่งงาน</b>' : '') + '</div>';
+    if (mism.length) h += '<div class="a4-warn">⚠ ข้อมูล lga/sdi ไม่ตรง Node · ' + esc(mism.join(' · ')) + ' · วิเคราะห์จาก alarm ปัจจุบันอย่างเดียว</div>';
+    h += '<div class="a4-b3"><div class="a4-bx"><small>📍 ไซต์</small><b>' + esc(d.where || ('ไซต์ ' + (d.site || '-'))) + '</b>' +
+      (u ? '<span class="a4-mtag">' + esc(u.model) + '</span>' : '') + (fu ? '<small>' + esc(fu + (fp ? ' · พอร์ต ' + fp : '')) + '</small>' : d.where_sub ? '<small>' + esc(d.where_sub) + '</small>' : '') + '</div>' +
+      '<div class="a4-bx"><small>⏱ เริ่มตั้งแต่ (เวลาไทย)</small><b>' + esc(d.since || '-') + '</b><small>alt ' + esc(d.tz || 'UTC') + ' · ตรวจ ' + esc(d.checked || '') + '</small></div>' +
+      '<div class="a4-bx imp"><small>⚠️ ผลกระทบ</small><b>' + esc(d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์') + '</b>' +
+      cells.slice(0, 6).map(function (x) { return '<span class="a4-cell">' + esc(x) + '</span>'; }).join('') + (cells.length > 6 ? '<small>+' + (cells.length - 6) + ' เซลล์</small>' : '') + '</div></div>';
+    if (fu) {
+      var bad = !fp;
+      h += '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(fu + (fp ? ' พอร์ต ' + fp : '')) + '</span></div><div class="a4-ch">' +
+        '<div class="a4-unit' + (bad ? ' bad' : '') + '"><div class="a4-un">' + esc(fu) + '</div>' + (u ? '<span class="a4-mtag">' + esc(u.model) + '</span><div class="a4-us">PN ' + esc(u.pn) + '<br>SN ' + esc(u.sn) + '</div>' : '') +
+        '<div class="a4-uok">' + (bad ? '✕ ตรวจ RRU' : '✓ RRU Normal') + '</div></div>';
+      if (fp && ports.length) h += '<div class="a4-rows">' + ports.map(function (p) {
+        var x = p === fp;
+        return '<div class="a4-row' + (x ? ' bad' : '') + '"><div class="a4-port">' + esc(p) + '</div><div class="a4-wire">' + (x ? '<span class="a4-cut"><i>✕</i>CUT</span>' : '') + '</div><div class="a4-ant">📡</div><div class="a4-st">' + (x ? '✕ เสีย' : 'Normal') + '</div></div>';
+      }).join('') + '</div>';
+      else h += '<div></div>';
+      h += '</div>';
+      if ((d.normal || []).length) h += '<div class="a4-okl">' + d.normal.map(function (x) { return '<div>✅ ' + esc(x) + ' <b>Normal</b></div>'; }).join('') + '</div>';
+      h += '</div>';
+    } else if ((d.normal || []).length) h += '<div class="a4-okl">' + d.normal.map(function (x) { return '<div>✅ ' + esc(x) + ' <b>Normal</b></div>'; }).join('') + '</div>';
+    if ((d.steps || []).length) h += '<div class="a4-steps"><div class="a4-sec">🛠 ตรวจสอบตามรายการ</div><ol class="a4-nl">' + d.steps.map(function (x) {
+      var t = Array.isArray(x) ? x : [x, '']; return '<li><div>' + esc(t[0]) + (t[1] ? '<small>' + esc(t[1]) + '</small>' : '') + '</div></li>'; }).join('') + '</ol></div>';
+    var parts = (d.parts || []);
+    if (parts.length) h += '<div class="a4-prep"><div class="a4-ph">📦 เตรียมของไป</div><div class="a4-pg">' + parts.map(function (p) {
+      return '<div class="' + (p[0] === 'c' ? 'c' : '') + '"><b>' + (p[0] === 'r' ? '🔁 ' : p[0] === 'c' ? '🧰 ' : '🔧 ') + esc(p[1]) + '</b>' + (p[2] ? '<small>' + esc(p[2]) + '</small>' : '') + (p[0] === 'c' ? '<small>เอาไปเผื่อ</small>' : '') + '</div>'; }).join('') + '</div></div>';
+    var w = '<div class="a4-why"><div class="a4-sec" style="margin:0">🔍 ทำไมสรุปแบบนี้</div>';
+    if (al.length) w += '<div><span class="src">ALT</span><span class="a4-aln">' + esc(al.slice(0, 3).join(' / ')) + '</span>' + (fu ? ' ที่ ' + esc(fu + (fp ? ' พอร์ต ' + fp : '')) : '') + '</div>';
+    var lg = d.lga || {}, gs = (lg.groups || []).filter(function (g) { return g.mo !== '[cells]' && g.mo !== '[X2]'; });
+    if (lg.ok && gs.length) w += '<div><span class="src">LGA</span>' + gs.slice(0, 2).map(function (g) { return '<span class="a4-aln">' + esc(g.p) + '</span> ขึ้น ' + g.up + ' ครั้ง ตั้งแต่ ' + esc(g.first) + (g.active ? ' · ยังค้าง' : ' · หายแล้ว') + (g.flap ? ' · เป็นๆ หายๆ' : ''); }).join(' · ') + '</div>';
+    var sd = d.sdi || {};
+    if (sd.ok) {
+      var t = sd.total || {}, rb = (sd.rf_bad || [])[0];
+      w += '<div><span class="src">SDI</span>CPRI ' + (t.links || 0) + ' link: ' + (t.nok ? '<b style="color:#dc2626">NOK ' + t.nok + '</b>' : 'NOK 0 (Fiber Normal)') +
+        (rb ? ' · ' + esc(rb.fru + ' พอร์ต ' + rb.port + ' BP=' + rb.bp + (rb.vswr && rb.vswr !== '-' ? ' VSWR ' + rb.vswr : '')) : '') + (sd.coli ? ' · <span style="color:var(--text3)">ค่าแสง/VSWR สด = NA (ไม่มีสิทธิ์ COLI)</span>' : '') + '</div>';
+    }
+    if (d.why) w += '<div style="color:var(--text2)">' + esc(d.why) + '</div>';
+    h += w + '</div>';
+    if ((d.noc || []).length) h += '<div class="a4-noc"><b>🖥 NOC:</b> ' + esc(d.noc.join(' · ')) + '</div>';
+    if (lg.ok && (lg.groups || []).length) h += '<details><summary>ไทม์ไลน์ alarm 3 วัน (lga ' + esc(lg.span || '') + ') ▸</summary><table class="a4-tl">' + lg.groups.map(function (g) {
+      return '<tr><td class="a4-aln">' + esc(g.p) + '</td><td>' + esc(g.mo === '[cells]' ? 'เซลล์' : g.mo === '[X2]' ? 'ไซต์ข้างเคียง' : g.mo) + '</td><td>ขึ้น ' + g.up + ' / หาย ' + g.down + '</td><td>' + esc(g.first + ' → ' + g.last) + '</td><td class="' + (g.active ? 'on' : g.flap ? 'fl' : '') + '">' + (g.active ? 'ยังค้าง' : 'หายแล้ว') + (g.flap ? ' · FLAP' : '') + '</td></tr>'; }).join('') +
+      '</table>' + (lg.more ? '<small>+' + lg.more + ' กลุ่ม</small>' : '') + '</details>';
+    h += '<details><summary>ดูหลักฐานจาก AMOS alt (' + ev.length + ' alarm · เวลาไทย) ▸</summary><div class="am-ev" style="margin-top:8px">' + ev.map(function (a) { return esc(a.t + ' ' + a.s + ' ' + a.p + '  ') + amHl(a.x); }).join('\n') + '</div></details>';
+    h += '<div class="am2-foot" data-a4-skip><div class="am-src">' + src + '</div><div class="a4-acts"><button class="am-btn" type="button" data-nl-line>📋 Copy ส่ง LINE</button><button class="am-btn" type="button" data-nl-cardimg style="background:#2563eb">🖼 Copy รูปการ์ด</button></div></div></div>';
+    return h;
   }
   function owsHtml() {
     var d = LG.log, items = (d && d.items) || [];
@@ -20873,6 +20970,19 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       return;
     }
     var pa = e.target.closest('[data-nl-pmall]'); if (pa) { o.classList.remove('on'); if (window.pmOpenSite) window.pmOpenSite(pa.dataset.nlPmall); return; }
+    var ci = e.target.closest('[data-nl-cardimg]'); if (ci && window.html2canvas) {
+      var card = document.getElementById('a4-card'); if (!card) return;
+      var lab = ci.textContent, done = function (m) { ci.textContent = m; setTimeout(function () { ci.textContent = lab; }, 1800); };
+      var opts = { scale: 2, backgroundColor: getComputedStyle(card).backgroundColor || '#fff', ignoreElements: function (n) { return n.hasAttribute && (n.hasAttribute('data-a4-skip') || n.tagName === 'DETAILS'); } };
+      var show = function (blob) { var u = URL.createObjectURL(blob), w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.75);display:grid;place-items:center;padding:16px'; w.innerHTML = '<div style="max-width:100%;max-height:100%;overflow:auto;text-align:center;color:#fff">กดค้างที่รูปเพื่อบันทึก / คัดลอก · แตะพื้นหลังเพื่อปิด<br><img style="max-width:100%;margin-top:8px;border-radius:10px" src="' + u + '"></div>'; w.onclick = function (ev) { if (ev.target === w) w.remove(); }; document.body.appendChild(w); };
+      ci.textContent = '⏳ กำลังสร้างรูป…';
+      var pr = html2canvas(card, opts).then(function (cv) { return new Promise(function (res) { cv.toBlob(res, 'image/png'); }); });
+      if (navigator.clipboard && window.ClipboardItem) {
+        // the ClipboardItem must be created inside the tap (iPhone Safari), with the picture as a promise
+        navigator.clipboard.write([new ClipboardItem({ 'image/png': pr })]).then(function () { done('✓ คัดลอกรูปแล้ว'); }, function () { pr.then(function (b) { show(b); done('🖼 แสดงรูปแล้ว'); }); });
+      } else pr.then(function (b) { show(b); done('🖼 แสดงรูปแล้ว'); });
+      return;
+    }
     var ln = e.target.closest('[data-nl-line]'); if (ln && LG.am && LG.am.diag) {
       var txt = amLine(LG.am.diag), ok = function () { ln.textContent = '✓ คัดลอกแล้ว'; setTimeout(function () { ln.textContent = '📋 Copy ส่ง LINE'; }, 1500); };
       var fb = function () { var ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (x) { } ta.remove(); };
