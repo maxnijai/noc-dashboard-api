@@ -20427,6 +20427,44 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .nl-loc{display:inline-block;margin-top:3px;font-size:12px;color:#2563eb;text-decoration:none}
 .nl-sys details summary{font-size:12px;color:#94a3b8;cursor:pointer;list-style:none}.nl-sys details summary::after{content:" ▸"}.nl-sys details div{font-size:12px;color:#94a3b8;margin-top:2px;line-height:1.6}
 .nl-empty{padding:34px 22px;text-align:center;color:#64748b;font-size:14px;line-height:1.7}
+.nl-tabs{display:flex;gap:4px;margin:12px -22px 0;padding:0 22px;overflow-x:auto;background:#0f172a}
+.nl-tab{flex:none;font:inherit;font-size:13.5px;font-weight:700;border:0;border-radius:10px 10px 0 0;padding:9px 14px;background:rgba(255,255,255,.08);color:#cbd5e1;cursor:pointer;display:flex;gap:7px;align-items:center;min-height:40px}
+.nl-tab .b{font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 8px;background:rgba(255,255,255,.14);color:#e2e8f0;white-space:nowrap}
+.nl-tab.on{background:#fff;color:#0f172a}.nl-tab.on .b{background:#eef2ff;color:#3730a3}
+.nl-tab:focus-visible{outline:2px solid #93c5fd;outline-offset:-2px}
+.nl-top.tb{padding-bottom:0}
+.nl-sum{display:flex;flex-wrap:wrap;gap:6px 8px;padding:10px 22px;border-bottom:1px solid #e2e8f0;background:#f8fafc;font-size:12.5px;align-items:center}
+.nl-sum span{background:#fff;border:1px solid #e2e8f0;border-radius:99px;padding:2px 10px}
+.am-cf{display:inline-block;font-size:11.5px;font-weight:700;border-radius:99px;padding:2px 10px;vertical-align:middle}
+.am-cf.h{background:#dcfce7;color:#15803d}.am-cf.m{background:#fef3c7;color:#b45309}.am-cf.l{background:#fde7e7;color:#B23A3A}
+.am{padding:16px 22px 22px;display:grid;gap:14px}
+.am h3{margin:0;font-size:19px;line-height:1.25}.am .sub{margin:4px 0 0;color:#64748b;font-size:13px}
+.am .imp{display:inline-block;margin-top:6px;font-weight:700;font-size:13px;padding:3px 10px;border-radius:4px;background:#fde7e7;color:#B23A3A}.am .imp.z{background:#f1f5f9;color:#64748b;font-weight:400}
+.am .where{margin-top:6px;font-size:13px;font-weight:600;color:#0f172a}
+.am-ch{display:flex;flex-wrap:wrap;gap:4px;font-size:12px}.am-ch span{border:1px solid #e2e8f0;border-radius:6px;padding:3px 9px}.am-ch span.bad{border:2px solid #B23A3A;color:#B23A3A;font-weight:700;background:#fde7e7}
+.am-g2{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px}@media(max-width:700px){.am-g2{grid-template-columns:minmax(0,1fr)}}
+.am h4{margin:0 0 6px;font-size:13px;color:#64748b;font-weight:600}
+.am ol{margin:0;padding-left:1.3em;font-size:13.5px;display:grid;gap:3px}
+.am-pt{border:1px solid #e2e8f0;border-radius:8px;padding:7px 10px;font-size:13px;display:grid;gap:1px;margin-bottom:5px}.am-pt.r{border-color:#B23A3A;background:#fde7e7}.am-pt.c{border-color:#d97706;background:#fef3c7}.am-pt span{font-size:11.5px;color:#64748b;font-family:'IBM Plex Mono',Consolas,monospace}
+.am-ev{background:#f8fafc;border-radius:8px;padding:9px 11px;font:11.5px/1.6 'IBM Plex Mono',Consolas,monospace;white-space:pre-wrap;word-break:break-word}.am-ev mark{background:#fde7e7;color:#B23A3A;font-weight:600}
+.am-src{font-size:12px;color:#64748b;margin-top:6px}
+.am-why{font-size:12.5px;padding:6px 10px;border-left:3px solid #94a3b8;background:#f8fafc;border-radius:0 6px 6px 0}
+.am-btn{font:inherit;font-size:13.5px;border:0;background:#0f172a;color:#fff;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;justify-self:start}
+.pm-h{display:flex;flex-wrap:wrap;gap:10px 0;padding:12px 22px;border-bottom:1px solid #e2e8f0}
+.pm-h div{flex:1 1 120px;padding:0 12px;border-left:1px solid #e2e8f0;display:grid}.pm-h div:first-child{border-left:0;padding-left:0}
+.pm-h span{font-size:11px;color:#64748b}.pm-h b{font-size:16px}.pm-h small{font-size:11px;color:#94a3b8}
+.pm-b{padding:14px 22px 22px;display:grid;gap:14px}
+.pm-b h4{margin:0 0 6px;font-size:13px;color:#64748b;font-weight:600}
+.pm-rel{border:1px solid #0d9488;background:#f0fdfa;border-radius:10px;padding:10px 13px;font-size:13px;line-height:1.6}.pm-rel b{color:#0d9488}
+.pm-cabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.pm-cab{border:1px solid #e2e8f0;border-radius:10px;padding:9px 11px;font-size:12.5px;display:grid;gap:3px;align-content:start}.pm-cab.hit{border:2px solid #0d9488}
+.pm-cab b{font-size:13.5px}.pm-cab .m{color:#64748b}
+.pm-vg{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:5px}
+.pm-v{border-radius:6px;padding:4px 8px;font-size:12px;display:flex;justify-content:space-between;gap:6px;background:#f8fafc}.pm-v b{font-size:11px}
+.pm-v.M{background:#fde7e7}.pm-v.M b{color:#B23A3A}.pm-v.m{background:#fef3c7}.pm-v.m b{color:#b45309}.pm-v.o b{color:#15803d}.pm-v.n b{color:#94a3b8}
+.pm-f{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;font-size:13px;padding:5px 9px;border-radius:6px;background:#f8fafc;margin-bottom:4px}
+.pm-f b{color:#B23A3A;white-space:nowrap}.pm-f small{color:#64748b;white-space:nowrap}
+.pm-more{font:inherit;font-size:13px;border:1px solid #e2e8f0;background:#fff;border-radius:8px;padding:7px 13px;cursor:pointer;justify-self:start;min-height:38px}
 
 </style>
 <script>
@@ -20480,20 +20518,152 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && o.classList.contains('on')) { o.classList.remove('on'); e.stopPropagation(); } }, true); }
     return o;
   }
-  function paint(tid, d, err) {
-    var b = document.getElementById('nl-box'), items = (d && d.items) || [], head = '<div class="nl-top"><div><small>SUMMARY DETAILS · LOG</small><h2>' + esc(tid) + '</h2><p>' + (items.length ? esc((items[0].subject || '')) : '') + '</p></div><button class="nl-x" title="ปิด">✕</button></div>';
-    if (err) { b.innerHTML = head + '<div class="nl-empty">โหลด Log ไม่สำเร็จ: ' + esc(err) + '</div>'; return; }
-    if (!d) { b.innerHTML = head + '<div class="nl-empty">กำลังโหลด Log…</div>'; return; }
-    if (!items.length) { b.innerHTML = head + '<div class="nl-empty">ไม่พบ Ticket นี้ในชีต OWS GGS (tab data)<br><small>ชีตนี้เก็บเฉพาะงานที่ยังเปิดอยู่ — ใบที่ปิดแล้วอาจไม่มี Log</small></div>'; return; }
-    b.innerHTML = head + items.map(function (it) { return (items.length > 1 ? '<div class="nl-wo">' + esc(it.wo) + ' · ' + esc(it.status) + ' · ' + esc(it.team) + '</div>' : '<div class="nl-wo">' + esc(it.wo) + ' · ' + esc(it.status) + ' · ' + esc(it.team) + '</div>') + renderOne(it); }).join('');
+  // ---- Log popup with tabs: OWS Log · PM ไซต์ · AMOS ----
+  var LG = { tid: '', tab: 'ows', log: null, logErr: '', am: null, amErr: '', pm: null, pmErr: '', pmSite: '' };
+  var CFL = { h: 'ความเชื่อมั่นสูง', m: 'ความเชื่อมั่นปานกลาง', l: 'ความเชื่อมั่นต่ำ' };
+  function amCat(d) { var c = LG.am && LG.am.cat && LG.am.cat[d.prim]; return c || ['❓', 'ไม่ทราบ', 99, 1]; }
+  function amTitle(d) { return d.problem || amCat(d)[1]; }
+  function amTitleLong(d) { var c = amCat(d); return d.problem || (c[1] + ((d.det[d.prim] || []).length ? ' · ' + d.det[d.prim][0] : '')); }
+  function amImpact(d) { return d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์'; }
+  function owsCount() { var n = 0; ((LG.log && LG.log.items) || []).forEach(function (it) { n += parseLog(it.summary).length; }); return n; }
+  // PM helpers: columns are found by their "(n)" number in header row 2
+  function pmCol(h2, n) { var p = '(' + n + ')'; for (var i = 0; i < h2.length; i++) if (String(h2[i]).indexOf(p) === 0) return i; return -1; }
+  function pmVal(r, h2, n) { var i = typeof n === 'number' ? pmCol(h2, n) : h2.indexOf(n); return i >= 0 ? String(r[i] || '').trim() : ''; }
+  function num(v) { var x = parseFloat(String(v).replace(/[^\d.\-]/g, '')); return isNaN(x) ? null : x; }
+  var NOP = [[259, 'AC Power'], [260, 'Generator'], [261, 'DC Power'], [262, 'Air'], [263, 'Fire Alarm'], [264, 'Grounding'], [265, 'External Alarm'], [266, 'Equipment Install'], [267, 'Environment'], [268, 'Tower']];
+  function pmFlags(rec, h2) {
+    var out = [], cab = pmVal(rec, h2, 'Cabinet No.') || '?', add = function (t, v, c) { out.push([t + ' ตู้ ' + cab, v, c]); };
+    var v = num(pmVal(rec, h2, 80)); if (v != null && (v < 187 || v > 253)) add('แรงดัน L-N', v + ' V', 'เกณฑ์ 187–253 V');
+    [[89, 'กระแสลงกราวด์ MDB (G)'], [118, 'Ground Leak']].forEach(function (x) { var g = num(pmVal(rec, h2, x[0])); if (g != null && g > 0.75) add(x[1], g + ' A', 'เกณฑ์ < 0.75 A'); });
+    [[96, 'Ground Pit'], [97, 'Lightning Pit'], [98, 'Master Ground Bar']].forEach(function (x) { var g = num(pmVal(rec, h2, x[0])); if (g != null && g >= 5) add('ความต้านทาน ' + x[1], g + ' Ω', 'เกณฑ์ < 5 Ω'); });
+    var t = num(pmVal(rec, h2, 136)); if (t != null && t > 45) add('อุณหภูมิในตู้', t + ' °C', 'เกณฑ์ ≤ 45 °C');
+    if (/เปลี่ยน/.test(pmVal(rec, h2, 137))) add('ฟิลเตอร์', 'ต้องเปลี่ยน', 'สภาพฟิลเตอร์');
+    [150, 164, 178, 192].forEach(function (n, i) { var s = num(pmVal(rec, h2, n)); if (s != null && s > 0 && s < 70) add('แบต String ' + (i + 1) + ' SOH', s + ' %', 'เกณฑ์ > 70 %'); });
+    return out;
   }
+  function pmHtml() {
+    var j = LG.pm;
+    if (LG.pmErr) return '<div class="nl-empty">โหลดผล PM ไม่สำเร็จ: ' + esc(LG.pmErr) + '</div>';
+    if (!LG.am && !LG.amErr) return '<div class="nl-empty">กำลังหารหัสไซต์…</div>';
+    if (!LG.pmSite) return '<div class="nl-empty">ไม่พบรหัสไซต์ของ Ticket นี้ (ไม่อยู่ใน AMOS และไม่พบใน GGS Pending)</div>';
+    if (!j) return '<div class="nl-empty">กำลังโหลดผล PM ของ ' + esc(LG.pmSite) + '…</div>';
+    if (!j.found) return '<div class="nl-empty">ไม่มีผล PM ของไซต์ ' + esc(LG.pmSite) + '<br><small>นำเข้าไฟล์ PM NodeB ได้จากปุ่ม Import ในหน้า Focus P0 / Pending Ticket</small></div>';
+    var h2 = j.h2, recs = j.recs, d = LG.am && LG.am.diag;
+    var dates = recs.map(function (r) { return pmVal(r, h2, 'Actual PM Date'); }).filter(Boolean).sort(), last = dates[dates.length - 1] || '';
+    var days = last ? Math.floor((Date.now() - new Date(last + 'T00:00:00').getTime()) / 864e5) : null;
+    var r0 = recs.filter(function (r) { return pmVal(r, h2, 'Actual PM Date') === last; })[0] || recs[0];
+    var hit = -1; recs.forEach(function (r, i) { if (hit < 0 && /ericsson/i.test(pmVal(r, h2, 112))) hit = i; });
+    var h = '<div class="pm-h"><div><span>PM ล่าสุด</span><b>' + esc(last || '-') + '</b><small>' + (days != null ? days + ' วันก่อน' : '') + '</small></div>' +
+      '<div><span>ทีม PM</span><b>' + esc(pmVal(r0, h2, 'Team Name') || '-') + '</b><small>' + esc(pmVal(r0, h2, 'PM By')) + '</small></div>' +
+      '<div><span>NOP Verify</span><b style="color:' + (/Completed/i.test(pmVal(r0, h2, 'Verify Status')) ? '#15803d' : '#b45309') + '">' + esc(pmVal(r0, h2, 'Verify Status') || '-') + '</b><small>' + esc(pmVal(r0, h2, 257)) + '</small></div>' +
+      '<div><span>แบตสำรอง</span><b>' + esc(pmVal(r0, h2, 196) || '-') + '</b><small>' + esc(pmVal(r0, h2, 143)) + '</small></div></div><div class="pm-b">';
+    var fm = {}, flags = [];
+    recs.forEach(function (r) { pmFlags(r, h2).forEach(function (f) { var k = f[0].replace(/ ตู้ .*$/, '') + '|' + f[1]; if (!fm[k]) { fm[k] = [f[0].replace(/ ตู้ .*$/, ''), f[1], f[2], []]; flags.push(fm[k]); } fm[k][3].push(f[0].replace(/^.* ตู้ /, '')); }); });
+    flags = flags.map(function (f) { return [f[0] + (recs.length > 1 && f[3].length === recs.length ? ' (ทุกตู้)' : ' ตู้ ' + f[3].join(', ')), f[1], f[2]]; });
+    if (d && hit >= 0) {
+      var hr = recs[hit], maj = NOP.filter(function (x) { return /MAJOR|MINOR/i.test(pmVal(hr, h2, x[0])); }).map(function (x) { return x[1] + ' = ' + pmVal(hr, h2, x[0]); });
+      var hf = pmFlags(hr, h2).map(function (f) { return f[0].replace(/ ตู้ .*$/, '') + ' ' + f[1]; });
+      h += '<div class="pm-rel"><b>🔗 เกี่ยวกับ Ticket นี้:</b> AMOS ชี้ <b>' + esc(amCat(d)[1]) + '</b> ที่ Node Ericsson ซึ่งอยู่ใน <b>ตู้ ' + esc(pmVal(hr, h2, 'Cabinet No.')) + '</b> · ' +
+        (maj.length || hf.length ? 'ผล PM ของตู้นี้: <b>' + esc(maj.concat(hf).join(' · ')) + '</b>' : 'ผล PM ของตู้นี้ไม่พบค่าผิดเกณฑ์') +
+        '<br><small style="color:#64748b">ข้อสังเกตจากการจับคู่ข้อมูล ไม่ได้ยืนยันว่าเป็นต้นเหตุ</small></div>';
+    }
+    h += '<div><h4>ตู้ในไซต์ ' + esc(j.site) + ' (' + recs.length + ' ตู้)</h4><div class="pm-cabs">' + recs.map(function (r, i) {
+      var soh = [150, 164, 178, 192].map(function (n) { return num(pmVal(r, h2, n)); }).filter(function (x) { return x != null && x > 0; });
+      var mj = NOP.filter(function (x) { return /MAJOR/i.test(pmVal(r, h2, x[0])); }).length;
+      return '<div class="pm-cab' + (i === hit && d ? ' hit' : '') + '"><b>ตู้ ' + esc(pmVal(r, h2, 'Cabinet No.')) + (pmVal(r, h2, 109) ? ' · ' + esc(pmVal(r, h2, 109)) : '') + (i === hit && d ? ' ← Ticket นี้' : '') + '</b>' +
+        '<span class="m">' + esc([[pmVal(r, h2, 112), pmVal(r, h2, 113)].filter(function (x) { return x && x !== 'N/A'; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(' '), pmVal(r, h2, 12)].filter(Boolean).join(' · ')) + '</span>' +
+        (pmVal(r, h2, 121) ? '<span>Rectifier ' + esc(pmVal(r, h2, 121) + ' ' + pmVal(r, h2, 122)) + (pmVal(r, h2, 125) ? ' ×' + esc(pmVal(r, h2, 125)) : '') + (pmVal(r, h2, 126) ? ' · โหลด ' + esc(pmVal(r, h2, 126)) + ' A' : '') + '</span>' : '') +
+        (pmVal(r, h2, 140) ? '<span>แบต ' + esc(pmVal(r, h2, 140) + ' ' + pmVal(r, h2, 142)) + 'Ah' + (soh.length ? ' · SOH ' + Math.min.apply(null, soh) + '–' + Math.max.apply(null, soh) + '%' : '') + '</span>' : '') +
+        (pmVal(r, h2, 136) ? '<span>ในตู้ ' + esc(pmVal(r, h2, 136)) + '°C (นอก ' + esc(pmVal(r, h2, 135)) + '°C)</span>' : '') +
+        (mj ? '<span style="color:#B23A3A;font-weight:700">NOP Verify MAJOR ' + mj + ' ระบบ</span>' : '') + '</div>';
+    }).join('') + '</div></div>';
+    var vr = hit >= 0 ? recs[hit] : r0;
+    h += '<div><h4>ผล NOP Verify ตู้ ' + esc(pmVal(vr, h2, 'Cabinet No.')) + '</h4><div class="pm-vg">' + NOP.map(function (x) {
+      var s = pmVal(vr, h2, x[0]), k = /MAJOR/i.test(s) ? 'M' : /MINOR/i.test(s) ? 'm' : /ไม่มี/.test(s) || !s ? 'n' : 'o';
+      return '<div class="pm-v ' + k + '">' + x[1] + '<b>' + esc(s || '-') + '</b></div>';
+    }).join('') + '</div></div>';
+    if (flags.length) h += '<div><h4>ค่าที่เกินเกณฑ์ (ทั้งไซต์)</h4>' + flags.map(function (f) { return '<div class="pm-f"><span>' + esc(f[0]) + '</span><b>' + esc(f[1]) + '</b><small>' + esc(f[2]) + '</small></div>'; }).join('') + '</div>';
+    return h + '<button class="pm-more" type="button" data-nl-pmall="' + esc(j.site) + '">ดูข้อมูล PM ทั้งหมด (' + h2.length + ' หัวข้อ) →</button></div>';
+  }
+  function amHl(s) { return esc(s).replace(/(P:\d+-&gt;[\d,]+|S:\d+-&gt;\d+|VSWR [\w.]+|ReturnLoss [\d.]+ dB|RX-LOW PWR|No signal|"PN":"[^"]*")/g, '<mark>$1</mark>'); }
+  function amLine(d) {
+    var parts = (d.parts || []).filter(function (p) { return p[0] !== 't'; }).map(function (p) { return p[1]; });
+    var t = (d.conf === 'l' ? '⏸ ความเชื่อมั่นต่ำ · รอ NOC ยืนยันก่อนสั่งงาน\n\n' : '') + '🩺 ' + d.inc + ' · ' + d.sev + '\n📍 ไซต์: ' + (d.site || '-') + ' (' + d.node + ')' + (d.where ? '\n🎯 ' + d.where : '') +
+      '\n❗ ' + amTitleLong(d) + '\n⚠️ ' + amImpact(d) + '\n🛠 ทำ:\n' + (d.steps || []).map(function (s, i) { return '  ' + (i + 1) + '. ' + s; }).join('\n') +
+      (parts.length ? '\n📦 เตรียม: ' + parts.join(' / ') : '') + '\n🔎 ' + CFL[d.conf];
+    return t;
+  }
+  function amHtml() {
+    if (LG.amErr) return '<div class="nl-empty">โหลดผล AMOS ไม่สำเร็จ: ' + esc(LG.amErr) + '</div>';
+    if (!LG.am) return '<div class="nl-empty">กำลังโหลดผลวิเคราะห์ AMOS…</div>';
+    if (LG.am.error && !LG.am.found) return '<div class="nl-empty">' + esc(LG.am.error) + '</div>';
+    var d = LG.am.diag;
+    if (!d) return '<div class="nl-empty">ไม่มีข้อมูล AMOS ของ Ticket นี้<br><small>ชีต Auto_Alarms มีเฉพาะ Node Ericsson ที่ระบบ AMOS ตรวจแล้ว (ไม่มี FBB / Transmission)</small></div>';
+    var c = amCat(d), pos = c[3], ch = LG.am.chain || [];
+    var src = d.source === 'ai' ? 'วิเคราะห์โดย Claude (' + esc(LG.am.ai && LG.am.ai.model || '') + ') เมื่อ ' + esc(d.ai_at || '') + ' · กฎตรวจซ้ำ: ' + (d.agree ? 'ตรงกัน ✓' : '<b style="color:#b45309">เห็นต่าง</b> (กฎ: ' + esc((LG.am.cat[d.rule_prim] || ['', d.rule_prim])[1]) + ') · รอ NOC ดู') : 'วิเคราะห์ด้วยกฎ' + (LG.am.ai && LG.am.ai.enabled ? ' · Claude ยังไม่ได้อ่านใบนี้ (รอบถัดไปภายใน 10 นาที)' : '');
+    return '<div class="am"><div><h3>' + esc(c[0] + ' ' + amTitle(d)) + ' <span class="am-cf ' + d.conf + '">● ' + CFL[d.conf] + '</span></h3>' +
+      '<p class="sub">' + esc((d.det[d.prim] || []).join(' · ')) + '</p>' + (d.where ? '<div class="where">🎯 ' + esc(d.where) + '</div>' : '') +
+      '<span class="imp' + (d.cells ? '' : ' z') + '">' + esc(amImpact(d)) + '</span></div>' +
+      '<div class="am-ch">' + ch.map(function (n, i) { return '<span class="' + (i === pos ? 'bad' : '') + '">' + (i === pos ? '✕ ' : '') + esc(n) + '</span>'; }).join('') + '</div>' +
+      '<div class="am-g2"><div><h4>ทำอะไร (ตามลำดับ)</h4><ol>' + (d.steps || []).map(function (s) { return '<li>' + esc(s) + '</li>'; }).join('') + '</ol></div>' +
+      '<div><h4>เตรียมของ</h4>' + ((d.parts || []).length ? d.parts.map(function (p) { return '<div class="am-pt ' + (p[0] === 'r' ? 'r' : p[0] === 'c' ? 'c' : '') + '"><b>' + (p[0] === 'r' ? '🔁 ' : p[0] === 'c' ? '🧰 ' : '🔧 ') + esc(p[1]) + '</b>' + (p[2] ? '<span>' + esc(p[2]) + '</span>' : '') + '</div>'; }).join('') : '<div class="am-src">—</div>') + '</div></div>' +
+      '<div class="am-why"><b>' + CFL[d.conf] + ':</b> ' + esc(d.why) + '</div>' +
+      '<div><h4>หลักฐานจาก AMOS (ตรวจ ' + esc(d.checked || '') + ')</h4><div class="am-ev">' + (d.evidence || []).map(function (a) { return esc(a.t + ' ' + a.s + ' ' + a.p + '  ') + amHl(a.x); }).join('\n') +
+      (d.cats.length > 1 ? '\n+ พบร่วม: ' + esc(d.cats.filter(function (k) { return k !== d.prim; }).map(function (k) { return (LG.am.cat[k] || ['', k])[1]; }).join(' · ')) : '') + '</div><div class="am-src">' + src + '</div></div>' +
+      '<button class="am-btn" type="button" data-nl-line>📋 Copy ส่ง LINE</button></div>';
+  }
+  function owsHtml() {
+    var d = LG.log, items = (d && d.items) || [];
+    if (LG.logErr) return '<div class="nl-empty">โหลด Log ไม่สำเร็จ: ' + esc(LG.logErr) + '</div>';
+    if (!d) return '<div class="nl-empty">กำลังโหลด Log…</div>';
+    if (!items.length) return '<div class="nl-empty">ไม่พบ Ticket นี้ในชีต OWS GGS (tab data)<br><small>ชีตนี้เก็บเฉพาะงานที่ยังเปิดอยู่ — ใบที่ปิดแล้วอาจไม่มี Log</small></div>';
+    return items.map(function (it) { return '<div class="nl-wo">' + esc(it.wo) + ' · ' + esc(it.status) + ' · ' + esc(it.team) + '</div>' + renderOne(it); }).join('');
+  }
+  function paintAll() {
+    var b = document.getElementById('nl-box'); if (!b) return;
+    var d = LG.am && LG.am.diag, items = (LG.log && LG.log.items) || [], pm = LG.pm;
+    var sub = items.length ? items[0].subject : d ? d.node + ' · ' + d.sev + ' · ' + d.owner : '';
+    var bO = LG.log ? (items.length ? owsCount() + ' เหตุการณ์' : 'ไม่พบ') : '…';
+    var bP = !LG.am && !LG.amErr ? '…' : !LG.pmSite ? 'ไม่มีไซต์' : !pm ? '…' : pm.found ? (function () { var ds = pm.recs.map(function (r) { return pmVal(r, pm.h2, 'Actual PM Date'); }).filter(Boolean).sort(); var x = ds[ds.length - 1] || ''; return (x ? (+x.slice(8, 10)) + '/' + (+x.slice(5, 7)) + ' · ' : '') + pm.recs.length + ' ตู้'; })() : 'ไม่มีผล PM';
+    var bA = !LG.am ? (LG.amErr ? 'ผิดพลาด' : '…') : d ? CFL[d.conf] : 'ไม่มีข้อมูล';
+    var tab = function (k, ic, nm, bd) { return '<button class="nl-tab' + (LG.tab === k ? ' on' : '') + '" type="button" role="tab" aria-selected="' + (LG.tab === k) + '" data-nl-tab="' + k + '">' + ic + ' ' + nm + ' <span class="b">' + esc(bd) + '</span></button>'; };
+    var sum = [];
+    if (d) sum.push('🩺 ' + amCat(d)[1] + ' · ' + amImpact(d));
+    if (pm && pm.found) { var mj = 0; pm.recs.forEach(function (r) { NOP.forEach(function (x) { if (/MAJOR/i.test(pmVal(r, pm.h2, x[0]))) mj++; }); }); sum.push('🛠 PM: ' + (mj ? 'NOP Verify MAJOR ' + mj + ' รายการ' : 'ไม่มี MAJOR')); }
+    if (items.length) sum.push('📋 ' + items[0].status + (items[0].team ? ' · ' + items[0].team.split(' (')[0] : ''));
+    var pane = LG.tab === 'pm' ? pmHtml() : LG.tab === 'amos' ? amHtml() : owsHtml();
+    var keepScroll = b.querySelector('.nl-pane') ? document.getElementById('nl-ov').scrollTop : 0;
+    b.innerHTML = '<div class="nl-top tb" style="display:block"><div style="display:flex;gap:12px;align-items:flex-start;justify-content:space-between"><div><small>TICKET · LOG</small><h2>' + esc(LG.tid) + '</h2><p>' + esc(sub) + '</p></div><button class="nl-x" title="ปิด">✕</button></div>' +
+      '<div class="nl-tabs" role="tablist">' + tab('ows', '📋', 'OWS Log', bO) + tab('pm', '🛠', 'PM ไซต์', bP) + tab('amos', '🩺', 'AMOS', bA) + '</div></div>' +
+      (sum.length ? '<div class="nl-sum"><b>สรุปเร็ว:</b>' + sum.map(function (s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>' : '') + '<div class="nl-pane">' + pane + '</div>';
+    if (keepScroll) document.getElementById('nl-ov').scrollTop = keepScroll;
+  }
+  function paint(tid, d, err) { LG.log = d || (err ? { items: [] } : null); LG.logErr = err || ''; paintAll(); }
   window.nocOpenLog = function (tid) {
     var o = box(); o.classList.add('on'); o.scrollTop = 0;
-    if (CACHE[tid]) { paint(tid, CACHE[tid]); return; }
-    paint(tid, null);
-    fetch('/api/ticket-log?ticket=' + encodeURIComponent(tid)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('API ' + r.status)); return j; }); })
-      .then(function (j) { CACHE[tid] = j; setTimeout(function () { delete CACHE[tid]; }, 60000); paint(tid, j); }).catch(function (e) { paint(tid, null, e.message); });
+    LG = { tid: tid, tab: 'ows', log: null, logErr: '', am: null, amErr: '', pm: null, pmErr: '', pmSite: '' };
+    paintAll();
+    if (CACHE[tid]) paint(tid, CACHE[tid]);
+    else fetch('/api/ticket-log?ticket=' + encodeURIComponent(tid)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('API ' + r.status)); return j; }); })
+      .then(function (j) { CACHE[tid] = j; setTimeout(function () { delete CACHE[tid]; }, 60000); if (LG.tid === tid) paint(tid, j); }).catch(function (e) { if (LG.tid === tid) paint(tid, null, e.message); });
+    fetch('/api/amos/ticket?ticket=' + encodeURIComponent(tid)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('API ' + r.status)); return j; }); })
+      .then(function (j) {
+        if (LG.tid !== tid) return; LG.am = j; LG.pmSite = j.site || (j.diag && j.diag.site) || ''; paintAll();
+        if (LG.pmSite) fetch('/api/pm-nodeb/site/' + encodeURIComponent(LG.pmSite)).then(function (r) { return r.json(); })
+          .then(function (p) { if (LG.tid === tid) { LG.pm = p; paintAll(); } }).catch(function (e) { if (LG.tid === tid) { LG.pmErr = e.message; paintAll(); } });
+      }).catch(function (e) { if (LG.tid === tid) { LG.amErr = e.message; paintAll(); } });
   };
+  document.addEventListener('click', function (e) {
+    var o = document.getElementById('nl-ov'); if (!o || !o.contains(e.target)) return;
+    var t = e.target.closest('[data-nl-tab]'); if (t) { LG.tab = t.dataset.nlTab; paintAll(); return; }
+    var pa = e.target.closest('[data-nl-pmall]'); if (pa) { o.classList.remove('on'); if (window.pmOpenSite) window.pmOpenSite(pa.dataset.nlPmall); return; }
+    var ln = e.target.closest('[data-nl-line]'); if (ln && LG.am && LG.am.diag) {
+      var txt = amLine(LG.am.diag), ok = function () { ln.textContent = '✓ คัดลอกแล้ว'; setTimeout(function () { ln.textContent = '📋 Copy ส่ง LINE'; }, 1500); };
+      var fb = function () { var ta = document.createElement('textarea'); ta.value = txt; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (x) { } ta.remove(); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb();
+    }
+  });
+  window.__nlAmLine = function () { return LG.am && LG.am.diag ? amLine(LG.am.diag) : ''; };
   function decorate(root) {
     var cells = root.nodeType === 1 ? (root.matches('td,th') ? [root] : []).concat([].slice.call(root.querySelectorAll('td'))) : [];
     for (var i = 0; i < cells.length; i++) {
