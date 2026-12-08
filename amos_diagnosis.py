@@ -28,6 +28,8 @@ from pending_ticket import bangkok_now
 
 log = logging.getLogger(__name__)
 
+import amos_extra as AX
+
 AMOS_SHEET_ID = "1hFsxjZT2ejmEDWk6U65WR0lRTZvQjlQBgOOv6ve2aoU"
 AMOS_TAB = "Auto_Alarms"
 AI_TAB = "AMOS_Diagnosis"            # in REALTIME_SHEET_ID
@@ -99,7 +101,7 @@ PLAYBOOK = {
     "x2": ([("NOC เช็ค Transmission และไซต์ข้างเคียงที่ X2 ชี้", "X2/Xn = ลิงก์ไปไซต์อื่น ไม่ใช่อุปกรณ์ในไซต์นี้"), ("Monitor · ส่วนใหญ่หายเองเมื่อไซต์ข้างเคียงกลับมา", "")], []),
     "oth": ([("NOC อ่าน alarm ใน AMOS แล้วระบุต้นเหตุ", "")], []),
 }
-PROMPT_VER = "v3"
+PROMPT_VER = "v4"
 TITLE = {"pwr": "ไฟฟ้าที่ไซต์ผิดปกติ", "bat": "แบตเตอรี่ / Rectifier มีปัญหา", "cpri": "สาย Fiber (CPRI) จาก DU ไป RRU ขาด",
          "ber": "สัญญาณ Fiber (CPRI) แย่ · แสง SFP ต่ำ", "hw": "Radio/RRU เสีย", "vswr": "สาย Jumper/Feeder มีปัญหา (VSWR สูง)",
          "rx": "สายฝั่งรับ (RX) ไม่สมดุล", "ret": "ตัวปรับ Tilt (RET) มีปัญหา", "sync": "สัญญาณเวลา (GPS/Sync) หาย",
@@ -260,25 +262,85 @@ def _conf(prim, cats, al, node):
     return 85, "alarm ชัดเจน ระบุอุปกรณ์/พอร์ต (+) · ไม่มีโค้ดผูกกับเซลล์ (−)"
 
 
-def _th_time(t):
-    """'2026-12-04 06:57:12' (AMOS prints UTC) -> '04/12 13:57' Bangkok."""
+def _alt_local(text):
+    """AMOS alt prints 'Date & Time (UTC)' or, when run with -tz, 'Date & Time (Local)' (already Thai time)."""
+    return "Date & Time (Local)" in str(text or "")
+
+
+def _th_time(t, local=False):
+    """'2026-12-04 06:57:12' -> '04/12 13:57' Bangkok (adds 7 h unless the alt header said Local)."""
     try:
         from datetime import datetime, timedelta
-        x = datetime.strptime(t[:19], "%Y-%m-%d %H:%M:%S") + timedelta(hours=7)
+        x = datetime.strptime(t[:19], "%Y-%m-%d %H:%M:%S") + timedelta(hours=0 if local else 7)
         return x.strftime("%d/%m %H:%M")
     except ValueError:
         return t[5:16]
 
 
-def _evidence(prim, al):
+def _evidence(prim, al, local=False):
     """The alarm lines that decided the cause, plus the secondaries they point to (max 8)."""
     keep = [a for a in al if cat_of(a) == prim]
     keep += [a for a in al if a["p"].startswith("Service ")]
-    return [{"t": _th_time(a["t"]), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in keep[:8]]
+    return [{"t": _th_time(a["t"], local), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in keep[:8]]
+
+
+RADIO_CATS = ("cpri", "ber", "hw", "vswr", "rx", "ret")
+
+
+def _fault(al, sdi):
+    """(radio, RF port) named by the root-cause alarm, or by sdi when the alarm does not say."""
+    for a in al:
+        if a["p"].startswith("Service "):
+            continue
+        m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(RRU-?\w+)(?:,RfPort=(\w))?", a["x"])
+        if m:
+            return m.group(1), m.group(2) or ""
+    for r in (sdi or {}).get("rf_bad") or []:
+        return r.get("fru", ""), r.get("port", "")
+    for l in (sdi or {}).get("nok") or []:
+        return l.get("rru", ""), ""
+    return "", ""
+
+
+def _normal_from_sdi(al, sdi):
+    """What sdi measured as working (rule result; Claude may replace it)."""
+    if not sdi or not sdi.get("ok"):
+        return []
+    out = []
+    t = sdi.get("total") or {}
+    if t.get("links") and not t.get("nok"):
+        out.append("สาย Fiber (CPRI)")
+    names = {u["fru"] for u in _unit_info(al, sdi) if str(u.get("fault", "")).upper() == "OFF"}
+    out += sorted(names)[:2]
+    return out[:3]
+
+
+def _unit_info(al, sdi):
+    """Model / product number / serial of the radio the root-cause alarm names, from sdi (or the alarm's own PN/SN)."""
+    frus = []
+    for a in al:
+        m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(RRU-?\w+|\d+)", a["x"])
+        if m and m.group(1) not in frus and not a["p"].startswith("Service "):
+            frus.append(m.group(1))
+    for l in (sdi or {}).get("nok", []) or []:
+        if l.get("rru") and l["rru"] not in frus:
+            frus.append(l["rru"])
+    units = {u["fru"]: u for u in (sdi or {}).get("units", []) or []}
+    out = []
+    for f in frus[:3]:
+        u = units.get(f)
+        if u:
+            out.append({"fru": f, "model": re.sub(r"\*$", "", u.get("board", "")), "pn": u.get("pn", ""), "sn": u.get("sn", ""), "fault": u.get("fault", "")})
+    return out
 
 
 def diagnose(row):
-    al = parse_alarms(row.get("AMOS alt Output"))
+    alt = row.get("AMOS alt Output")
+    al = parse_alarms(alt)
+    local = _alt_local(alt)
+    node, site = row.get("Node", ""), str(row.get("Site", "")).strip().upper()
+    lga = AX.lga_summary(row.get("AMOS lga Output"), node, site.split(" ")[0], alt)
+    sdi = AX.sdi_summary(row.get("AMOS sdi Output"), node, site.split(" ")[0], alt)
     cats = OrderedDict()
     for a in al:
         k = cat_of(a)
@@ -300,7 +362,11 @@ def diagnose(row):
     # fingerprint = what decides the cause: alarms other than X2/Xn (no times, no neighbour ids) + the cells hit.
     # A new X2 alarm or a re-run of AMOS with the same faults does not make Claude read the ticket again.
     sig = sorted({a["p"] + "|" + re.sub(r"\s*AI:.*$", "", a["x"])[:90] for a in al if cat_of(a) != "x2" and not a["p"].startswith("Service ")})
-    alarms_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells)
+    alarms_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells) + "|lga:" + str(lga.get("sig")) + "|sdi:" + str(sdi.get("sig"))
+    warn = [x for x in (("lga: " + lga["warn"]) if lga.get("warn") else "", ("sdi: " + sdi["warn"]) if sdi.get("warn") else "") if x]
+    if sdi.get("coli"):
+        warn.append("sdi: บัญชี AMOS ไม่มีสิทธิ์ COLI ค่าแสง SFP / VSWR สด เป็น NA")
+    first_t = min((a["t"] for a in al if not a["p"].startswith("Service ")), default=min((a["t"] for a in al), default=""))
     return {
         "inc": str(row.get("INC Number", "")).strip(), "sev": row.get("Severity", ""), "status": row.get("Status", ""),
         "owner": row.get("Owner", ""), "site": str(row.get("Site", "")).strip().upper(), "node": row.get("Node", ""),
@@ -309,7 +375,14 @@ def diagnose(row):
         "cells": len(cells), "cell_names": cells, "unav": any(a["p"] == "Service Unavailable" for a in al),
         "conf": conf, "pct": pct, "why": why, "tech": tech, "title": TITLE[prim or "oth"], "where": "", "where_sub": "",
         "steps": steps, "parts": parts, "units": units,
-        "evidence": _evidence(prim, al) if prim else [{"t": _th_time(a["t"]), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al[:8]],
+        "evidence": _evidence(prim, al, local) if prim else [{"t": _th_time(a["t"], local), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al[:8]],
+        "tz": "Local" if local else "UTC", "since": _th_time(first_t, local) if first_t else "",
+        "lga": {k: lga.get(k) for k in ("ok", "warn", "n", "groups", "more", "first", "span")},
+        "sdi": {k: sdi.get(k) for k in ("ok", "warn", "total", "nok", "rf_bad", "alarms", "coli", "errors")},
+        "sdi_ai": AX.sdi_for_ai(sdi), "lga_ai": AX.lga_for_ai(lga),
+        "units_sdi": _unit_info(al, sdi) if prim in RADIO_CATS else [], "data_warn": warn, "noc": [], "normal": _normal_from_sdi(al, sdi) if prim in RADIO_CATS else [],
+        "fault_ports": (sdi.get("ports") or {}).get(_fault(al, sdi)[0], []) if prim in RADIO_CATS else [],
+        "fault_unit": _fault(al, sdi)[0] if prim in RADIO_CATS else "", "fault_port": _fault(al, sdi)[1] if prim in RADIO_CATS else "",
         "n_alarms": len(al), "hash": hashlib.sha1(alarms_key.encode("utf-8")).hexdigest()[:12],
         "source": "rules",
     }
@@ -353,10 +426,18 @@ def load(gs_client, use_cache=True):
 # ---------------------------------------------------------------------------
 # Claude layer
 # ---------------------------------------------------------------------------
-PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่สรุป Alarm Ericsson (AMOS "alt") ให้ทีมภาคสนาม NOR1/NOR2 อ่านจบใน 10 วินาที
+PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่สรุป Alarm Ericsson จาก AMOS ให้ทีมภาคสนาม NOR1/NOR2 อ่านจบใน 10 วินาที
 
-อินพุต: JSON ของ 1 Ticket {inc, severity, site, node, open_date_th, alarms:[{time_utc, time_th, sev(M=Major m=minor w=warning), problem, text}]}
-เวลาใน AMOS เป็น UTC · time_th คือเวลาไทยแล้ว (UTC+7) ให้เทียบกับ open_date_th ด้วยเวลาไทยเท่านั้น
+อินพุต: JSON ของ 1 Ticket
+- alarms = alarm ที่ค้างอยู่ตอนนี้ (AMOS alt) {time_th (เวลาไทย = เวลาที่ alarm เริ่ม), sev(M=Major m=minor w=warning), problem, text}
+- lga_3days = ประวัติ alarm 3 วัน ย่อเป็นกลุ่ม "problem | MO | ขึ้น n หาย n | ครั้งแรก→ล่าสุด | ยังค้าง/หายแล้ว · FLAP" และ first_events (ลำดับที่เกิดก่อน)
+- sdi = ผลตรวจเจาะลึก ณ ตอนนี้: cpri_total, nok_links (ค่าแสง/loss/ระยะ), rf_branches_not_ok (พอร์ต RF ที่ไม่ทำงาน), radios (รุ่น/PN/SN/FAULT), alarms_tied_to_links
+- available=false หรือมี note = ไม่มีข้อมูลส่วนนั้น ห้ามเดา · ค่า NA เพราะไม่มีสิทธิ์ COLI ไม่ได้แปลว่าเสีย
+
+ใช้ 3 แหล่งร่วมกัน:
+- alarms บอกว่าตอนนี้เสียอะไร
+- lga บอกว่าอะไรเกิดก่อน และเสียถาวร (ค้างตลอด) หรือเป็นๆ หายๆ (FLAP) · alarm ที่เกิดก่อนและทำให้อย่างอื่นล่มตามคือต้นเหตุ
+- sdi บอกว่าอะไร "ปกติ" (เช่น CPRI Up BER 0, Radio FAULT=OFF) ใช้ตัดตัวเลือกผิดออก และบอกจุดเสียที่วัดได้ (NOK link, RF port)
 
 วิธีอ่าน:
 1. อ่านโค้ด P:x->y / S:y->x ใน text ก่อน: Ericsson ยืนยันเองว่า alarm x เป็นต้นเหตุของ y
@@ -378,12 +459,17 @@ PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่�
 - alarm ที่เลือกเป็นต้นเหตุเกิดหลังเปิด Ticket หลายชั่วโมง/หลายวัน และเซลล์ที่ล่มเกิดก่อนนั้น → อาจไม่ใช่ต้นเหตุของ Ticket นี้ · confidence < 50
 
 วิธีเขียน (สำคัญมาก):
+- ชื่อ alarm ให้คงภาษาอังกฤษตามต้นฉบับ (เช่น VSWR Over Threshold, Link Failure) ห้ามแปล
+- ใช้คำว่า Normal แทนคำว่า "ปกติ"
 - title: ภาษาคนที่ช่างอ่านเข้าใจทันที ไม่เกิน 45 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น "สาย Fiber (CPRI) จาก DU ไป RRU ขาด", "Radio RRU-4 เสีย ส่งสัญญาณไม่ได้", "ไฟ AC ไซต์ดับ" ห้ามใส่ชื่อ MO เช่น FieldReplaceableUnit=, RiLink=
 - tech: บรรทัดศัพท์เทคนิค ไม่เกิน 80 ตัวอักษร รูปแบบ "Specific Problem · MO/พอร์ต · รายละเอียดสั้น" เช่น "Link Failure · RiLink=A Not in operation · Near end RiPort A"
 - where: ไม่เกิน 30 ตัวอักษร เช่น "ไซต์ CMIA011"
 - where_sub: ไม่เกิน 45 ตัวอักษร จุดในไซต์ เช่น "Baseband RiPort A → RRU Sector 1"
-- steps: สูงสุด 3 ข้อ เรียงเช็คก่อนแล้วค่อยเปลี่ยน แต่ละข้อ {"do": คำสั่งสั้น ขึ้นต้นด้วยกริยา ไม่เกิน 55 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น -48 V, Tx/Rx power, RiPort, OTDR, Site Master, "why": เหตุผล/เกณฑ์ตัดสิน ไม่เกิน 70 ตัวอักษร หรือว่าง}
-- parts: สูงสุด 5 รายการ {"kind": "r"=ต้องเปลี่ยน | "c"=เอาไปเผื่อ | "t"=เครื่องมือ, "name": ไม่เกิน 35 ตัวอักษร, "note": PN/SN/จำนวน หรือว่าง}
+- noc: งานที่ NOC ทำได้จากระยะไกลก่อนส่งทีม สูงสุด 2 ข้อ ข้อละไม่เกิน 70 ตัวอักษร หรือ [] (เช่น "ยังไม่ต้องรอ RRU สำรอง · ให้ทีมทดสอบสายก่อน")
+- normal: สิ่งที่หลักฐานยืนยันว่า Normal สูงสุด 3 ข้อ ข้อละไม่เกิน 25 ตัวอักษร เช่น "ไฟเข้า RRU", "สาย Fiber (CPRI)", "RRU-5" (ใส่เฉพาะที่มีหลักฐานจาก sdi/lga)
+- fault_unit: อุปกรณ์ที่เสีย เช่น "RRU-5" หรือ "" · fault_port: พอร์ตที่เสีย เช่น "A" หรือ ""
+- steps = รายการตรวจสอบของทีมหน้างาน (งานหน้างานเท่านั้น ห้ามใส่งาน OSS/Lock/Unlock/License) สูงสุด 5 ข้อ เรียงเช็คก่อนแล้วค่อยเปลี่ยน ข้อสุดท้ายคือถ่ายรูป/แจ้ง NOC เช็ค alarm หาย แต่ละข้อ {"do": คำสั่งสั้น ขึ้นต้นด้วยกริยา ไม่เกิน 55 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น -48 V, Tx/Rx power, RiPort, OTDR, Site Master, "why": เหตุผล/เกณฑ์ตัดสิน ไม่เกิน 70 ตัวอักษร หรือว่าง}
+- parts: สูงสุด 6 รายการ {"kind": "r"=ต้องเปลี่ยน | "c"=เอาไปเผื่อ | "t"=เครื่องมือ, "name": ไม่เกิน 35 ตัวอักษร, "note": PN/SN/เงื่อนไข หรือว่าง} · ถ้าอาจต้องเปลี่ยน Radio ให้ใส่รุ่นจาก sdi (เช่น "RRU4432 B28") kind "c" และ note เงื่อนไข
 - confidence_pct: 0-100 ตามเกณฑ์
     90-100 = Ericsson ผูกต้นเหตุ→เซลล์ด้วย P/S + ระบุอุปกรณ์/พอร์ต + ไม่มี alarm อื่นแย่ง
     75-89  = ต้นเหตุชัด แต่ยังต้องแยกชิ้นส่วนที่หน้างาน หรือไม่มีโค้ดผูก
@@ -393,6 +479,7 @@ PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่�
 
 ตอบเป็น JSON เท่านั้น ไม่มีข้อความอื่น:
 {"cause_key":"pwr|bat|cpri|ber|hw|vswr|rx|ret|sync|env|fan|cfg|x2|oth","title":"","tech":"","where":"","where_sub":"",
+ "fault_unit":"","fault_port":"","normal":[""],"noc":[""],
  "steps":[{"do":"","why":""}],"parts":[{"kind":"r","name":"","note":""}],"confidence_pct":0,"reason":""}"""
 
 
@@ -449,7 +536,7 @@ def _merge(rule, ai):
         pct = 70
         why += " · กฎอ่านเป็น " + CAT[rule["prim"] or "oth"][1] + " (−) รอ NOC ดู"
     steps = []
-    for x in (ai.get("steps") or [])[:3]:
+    for x in (ai.get("steps") or [])[:5]:
         if isinstance(x, dict) and x.get("do"):
             steps.append([str(x["do"]), str(x.get("why") or "")])
         elif isinstance(x, str):
@@ -459,7 +546,11 @@ def _merge(rule, ai):
         "source": "ai", "ai_at": ai.get("at", ""), "prim": key, "pct": pct, "conf": _level(pct), "agree": agree, "rule_prim": rule["prim"],
         "title": str(ai.get("title") or ai.get("cause_th") or rule["title"]), "tech": str(ai.get("tech") or rule["tech"]),
         "where": str(ai.get("where") or ""), "where_sub": str(ai.get("where_sub") or ""), "why": why,
-        "steps": steps or rule["steps"], "parts": parts[:5] or rule["parts"],
+        "steps": steps or rule["steps"], "parts": parts[:6] or rule["parts"],
+        "noc": [str(x)[:90] for x in (ai.get("noc") or []) if x][:2],
+        "normal": [str(x)[:30] for x in (ai.get("normal") or []) if x][:3] or rule.get("normal") or [],
+        "fault_unit": str(ai.get("fault_unit") or rule.get("fault_unit") or "")[:20],
+        "fault_port": str(ai.get("fault_port") or rule.get("fault_port") or "")[:6],
     })
     if key not in d["cats"]:
         d["cats"] = [key] + d["cats"]
@@ -471,9 +562,12 @@ def _payload(gs_client, d):
     def th_open(s):
         m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}:\d{2})", str(s or ""))
         return "%s/%s %s" % (m.group(1).zfill(2), m.group(2).zfill(2), m.group(4)) if m else str(s or "")
+    local = d.get("tz") == "Local"
     return {"inc": d["inc"], "severity": d["sev"], "site": d.get("site") or site_of(d["node"]), "node": d["node"], "open_date_th": th_open(d["open"]),
-            "alarms": [{"time_utc": a["t"], "time_th": _th_time(a["t"]), "sev": a["s"], "problem": a["p"], "text": a["x"]}
-                       for a in parse_alarms(_raw_text(gs_client, d["inc"]))]}
+            "alarms": [{"time_th": _th_time(a["t"], local), "sev": a["s"], "problem": a["p"], "text": a["x"]}
+                       for a in parse_alarms(_raw_text(gs_client, d["inc"]))],
+            "lga_3days": d.get("lga_ai") or {"available": False},
+            "sdi": d.get("sdi_ai") or {"available": False}}
 
 
 class AIError(Exception):
@@ -579,6 +673,16 @@ def run_ai_batch(gs_client, max_items=150):
     done = _ai_rows(gs_client)
     todo = [d for inc, d in rules.items() if not (done.get(inc) and done[inc].get("hash") == d["hash"])]
     todo.sort(key=lambda d: (0 if str(d["sev"]).startswith("SA") else 1, not d["unav"]))
+    # one Claude call per node + alarm set: other tickets on the same node get the same answer
+    by_node = {}
+    for d in [dict(x) for x in todo]:      # copies: the cached rule results must not hold the group list
+        k = (str(d.get("node", "")).upper(), d["hash"])
+        if k in by_node:
+            by_node[k]["_same"].append(d)
+        else:
+            d["_same"] = [d]
+            by_node[k] = d
+    todo = list(by_node.values())
     ws = None
     sent = fails = 0
     _ai.update(running=True, run_at=time.time(), next_at=time.time() + AI_EVERY_MIN * 60, run_sent=0, run_todo=min(len(todo), max_items))
@@ -592,16 +696,19 @@ AI_WORKERS = int(os.environ.get("AMOS_AI_WORKERS", "4") or 4)   # Claude calls i
 
 
 def _one(gs_client, d):
-    """Claude reads one ticket; the result is written to the sheet and made visible at once."""
+    """Claude reads one node once; the result is written for every ticket on that node with the same alarms."""
+    group = d.get("_same") or [d]
     res, usd = _call_claude(_payload(gs_client, d))
     _ai["usd"] += usd
     _ai["calls"] += 1
     at = bangkok_now().strftime("%Y-%m-%d %H:%M")
     with _ws_lock:
-        _ai_ws(gs_client).append_row([d["inc"], d["hash"], json.dumps(res, ensure_ascii=False), at, round(usd, 6)], value_input_option="RAW")
+        _ai_ws(gs_client).append_rows([[x["inc"], x["hash"], json.dumps(res, ensure_ascii=False), at, round(usd / len(group), 6)] for x in group],
+                                      value_input_option="RAW")
     with _ai_lock:      # visible at once (progress + popup), without re-reading the sheet
         rows = dict(_ai["rows"] or {})
-        rows[d["inc"].upper()] = dict(res, hash=d["hash"], at=at)
+        for x in group:
+            rows[x["inc"].upper()] = dict(res, hash=x["hash"], at=at)
         _ai["rows"] = rows
 
 
@@ -679,6 +786,10 @@ def ai_status():
 # ---------------------------------------------------------------------------
 def ticket(gs_client, inc):
     d = load(gs_client).get(str(inc or "").strip().upper())
+    if d:
+        d = dict(d, line=line_text(d))
+        d.pop("sdi_ai", None)
+        d.pop("lga_ai", None)
     return {"found": bool(d), "diag": d, "cat": CAT, "chain": CHAIN, "ai": ai_status()}
 
 
@@ -748,27 +859,48 @@ def analyze_one(gs_client, inc):
             _inflight.discard(inc)
 
 
+def _unit_txt(u):
+    return " · ".join(x for x in (u.get("fru", ""), u.get("model", ""), ("PN " + u["pn"]) if u.get("pn") else "", ("SN " + u["sn"]) if u.get("sn") else "") if x)
+
+
 def line_text(d):
-    """Same text as the Log popup's "Copy ส่ง LINE" (used for the AMOS Analysis column and export column AB)."""
+    """Same text as the AMOS tab's "Copy ส่ง LINE" (also the AMOS Analysis column and export column AB)."""
     if not d:
         return ""
     pct = d.get("pct") or 0
     impact = ("%d เซลล์ %s" % (d["cells"], "Service Unavailable" if d.get("unav") else "Degraded")) if d.get("cells") else "ไม่กระทบเซลล์"
-    parts = [p[1] + ((" " + p[2]) if p[2] else "") for p in (d.get("parts") or []) if p and p[0] != "t"]
+    parts = [p[1] + ((" (" + p[2] + ")") if p[2] else "") for p in (d.get("parts") or []) if p and p[0] != "t"]
     steps = [(x[0] if isinstance(x, (list, tuple)) else str(x)) for x in (d.get("steps") or [])]
+    cells = [re.sub(r"^[A-Za-z]+=", "", c) for c in (d.get("cell_names") or [])]
+    alarms = []
+    for a in d.get("evidence") or []:
+        if not a.get("p", "").startswith("Service ") and a["p"] not in alarms:
+            alarms.append(a["p"])
     lines = []
     if pct < 50:
         lines += ["⏸ ความเชื่อมั่น %d%% · รอ NOC ยืนยันก่อนสั่งงาน" % pct, ""]
-    lines.append("❗ " + (d.get("title") or CAT[d.get("prim") or "oth"][1]))
-    if d.get("tech"):
-        lines.append("   " + d["tech"])
-    lines.append("📍 " + (d.get("where") or ("ไซต์ " + (d.get("site") or "-"))) + ((" · " + d["where_sub"]) if d.get("where_sub") else ""))
+    lines.append("🩺 %s · %s" % (d.get("inc", ""), d.get("sev", "")))
+    lines.append("❗ %s (%d%%)" % (d.get("title") or CAT[d.get("prim") or "oth"][1], pct))
+    where = d.get("where") or ("ไซต์ " + (d.get("site") or "-"))
+    fu = " · ".join(x for x in (d.get("fault_unit"), ("พอร์ต " + d["fault_port"]) if d.get("fault_port") else "") if x)
+    lines.append("📍 " + where + ((" · " + fu) if fu else (" · " + d["where_sub"]) if d.get("where_sub") else "") +
+                 ((" · ตั้งแต่ " + d["since"]) if d.get("since") else ""))
+    for u in (d.get("units_sdi") or [])[:2]:
+        lines.append("📟 " + _unit_txt(u))
+    if alarms:
+        lines.append("🚨 " + " / ".join(alarms[:3]))
     lines.append("⚠️ " + impact)
+    if cells:
+        lines.append("📶 Cell ที่กระทบ: " + ", ".join(cells[:8]) + (" +%d" % (len(cells) - 8) if len(cells) > 8 else ""))
+    if d.get("normal"):
+        lines.append("✅ Normal: " + " / ".join(d["normal"]))
     if steps:
-        lines.append("🛠 ทำ:")
+        lines.append("🛠 ตรวจสอบตามรายการ:")
         lines += ["  %d. %s" % (i + 1, x) for i, x in enumerate(steps)]
     if parts:
-        lines.append("📦 เตรียม: " + " / ".join(parts))
+        lines.append("📦 เตรียมของไป: " + " / ".join(parts))
+    if d.get("data_warn") and any("ไม่ตรง" in w or "Node อื่น" in w or "IP" in w or "ไซต์" in w for w in d["data_warn"]):
+        lines.append("⚠ ข้อมูล lga/sdi ไม่ตรง Node · ใช้เฉพาะ alarm ปัจจุบัน")
     lines.append("🔎 ความเชื่อมั่น %d%% (%s)" % (pct, "Claude" if d.get("source") == "ai" else "กฎ"))
     return "\n".join(lines)
 
