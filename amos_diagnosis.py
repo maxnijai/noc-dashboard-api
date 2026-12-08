@@ -58,33 +58,53 @@ CAT = OrderedDict([
 ])
 CHAIN = ["⚡ ไฟ/DC", "DU", "Fiber/CPRI", "RRU", "Jumper", "สายอากาศ"]
 
-# Suggested steps and parts per cause: a starting point for the team leads to adjust.
+# Suggested steps (do, why) and parts per cause: a starting point for the team leads to adjust.
 # parts: (kind, name, note) kind r = replace, c = bring to check, t = tool
 PLAYBOOK = {
-    "pwr": (["เช็คไฟ PEA / MDB / เบรกเกอร์หน้าไซต์", "ถ้าไฟดับนาน เตรียม GEN และดูเวลาแบตสำรอง", "ถ้าเป็นไฟเข้า RRU ผิดช่วง เช็คเบรกเกอร์ DC และแรงดันที่ปลายสาย RRU"],
-            [("c", "เบรกเกอร์ / ฟิวส์สำรอง", ""), ("c", "GEN (ถ้าไฟดับนาน)", ""), ("t", "มัลติมิเตอร์", "เครื่องมือ")]),
-    "bat": (["เช็ค Rectifier module และ Controller", "เช็คแบตและเบรกเกอร์แบต", "ถ้า Battery Stolen: แจ้งความ และเตรียมแบตทดแทน"],
-            [("c", "Rectifier module สำรอง", ""), ("c", "แบตเตอรี่ทดแทน (ถ้าถูกขโมย/เสื่อม)", ""), ("t", "มัลติมิเตอร์ / แคลมป์มิเตอร์", "เครื่องมือ")]),
-    "cpri": (["เช็คไฟเข้า RRU ก่อน (ถ้า RRU ไม่มีไฟ ปัญหาอยู่ที่ DC ไม่ใช่ Fiber)", "ทำความสะอาดหัว Fiber + วัดแสงที่ DU พอร์ตที่ระบุ", "สลับ SFP กับตัวสำรอง", "เปลี่ยน Fiber Jumper / ซ่อม Fiber ขึ้นเสา"],
-             [("c", "SFP สำรอง (รุ่นเดียวกับพอร์ตเดิม)", "2 ตัว"), ("c", "Fiber Patch cord LC-LC / Jumper ขึ้นเสา", ""), ("t", "Optical Power Meter + ชุดทำความสะอาดหัว Fiber", "เครื่องมือ")]),
-    "ber": (["ทำความสะอาดหัว Fiber ทั้ง 2 ฝั่ง", "วัดแสง RX ที่พอร์ตที่ระบุ", "เปลี่ยน SFP", "ถ้ายังไม่หาย เช็ค Fiber ขึ้นเสา (งอ/หัก)"],
-            [("r", "SFP สำรอง (รุ่นเดียวกับพอร์ตเดิม)", "1–2 ตัว"), ("c", "Fiber Patch cord LC-LC", ""), ("t", "ชุดทำความสะอาดหัว Fiber, Optical Power Meter", "เครื่องมือ")]),
-    "hw": (["NOC สั่ง Reset อุปกรณ์ระยะไกลก่อน", "ถ้าไม่หาย เช็คไฟ DC และสายไฟเข้าอุปกรณ์", "เปลี่ยนอุปกรณ์ตามรุ่นใน AMOS", "ให้ NOC ยืนยันว่าเซลล์ขึ้น"],
-           [("c", "สายไฟ DC + ขั้วต่อสำรอง", ""), ("t", "มัลติมิเตอร์ DC", "เครื่องมือ")]),
-    "vswr": (["ขึ้นเสาเช็คหัว Connector ที่ RRU/พอร์ตที่ระบุ (หลวม/น้ำเข้า/ไหม้)", "วัด VSWR/DTF หาจุดเสีย", "เปลี่ยน Jumper + พันเทปกันน้ำใหม่", "ให้ NOC ยืนยัน VSWR < 1.5"],
-             [("r", "Jumper 1/2\" พร้อมหัว (ความยาวตามเดิม)", "1 เส้น"), ("c", "Connector สำรอง + เทปกันน้ำ", ""), ("t", "Site Master (VSWR/DTF), ประแจทอร์ก", "เครื่องมือ")]),
-    "rx": (["เช็ค Jumper/Connector ฝั่ง RX ของ Sector ที่ระบุ", "วัด VSWR/DTF ของสายเส้นนั้น", "เปลี่ยน Jumper ที่เสีย"],
-           [("c", "Jumper 1/2\" + Connector สำรอง", ""), ("t", "Site Master", "เครื่องมือ")]),
-    "ret": (["เช็คสาย AISG และ RCU", "NOC สั่ง Calibrate RET", "ถ้า RCU เสีย เปลี่ยน RCU"],
+    "pwr": ([("เช็คไฟ AC เข้าไซต์: มิเตอร์ PEA / MDB / Main breaker", "ไฟ PEA ดับ = แจ้ง PEA + เตรียม GEN"),
+             ("ดูเวลาแบตสำรองและแรงดัน DC bus (-48 V)", "แบตใกล้หมด = ต้องเอา GEN ไปก่อนไซต์ล่ม"),
+             ("ถ้าเป็น Input Power Failure ของ RRU: เช็ค Breaker DC และแรงดันปลายสาย RRU", "")],
+            [("c", "GEN (ถ้าไฟดับนาน)", ""), ("c", "Breaker / ฟิวส์ DC สำรอง", ""), ("t", "มัลติมิเตอร์ / แคลมป์มิเตอร์", "")]),
+    "bat": ([("เช็ค Rectifier module และ Controller (CSU/SMU)", "Rectifier Urgent = โมดูลเสียหรือไฟเข้าไม่พอ"),
+             ("เช็คแบต: แรงดัน, Breaker แบต, SOH", ""),
+             ("Battery Stolen: แจ้งความ + เตรียมแบตทดแทน", "")],
+            [("c", "Rectifier module สำรอง", ""), ("c", "แบตเตอรี่ทดแทน", "ถ้าถูกขโมย/เสื่อม"), ("t", "มัลติมิเตอร์ / แคลมป์มิเตอร์", "")]),
+    "cpri": ([("เช็คไฟ DC เข้า RRU (-48 V) ก่อน", "RRU ไม่มีไฟ = ปัญหาอยู่ที่ Breaker/สาย DC ไม่ใช่ Fiber"),
+              ("Clean หัว LC + วัด Tx/Rx power ที่ RiPort ที่ระบุ", "Rx ต่ำกว่าเกณฑ์ SFP หรือ No light = Fiber/SFP เสีย · หาจุดไม่ได้ใช้ OTDR"),
+              ("เปลี่ยน SFP หรือ Fiber jumper ที่เสีย", "แล้วให้ NOC ยืนยัน RiLink = Enabled และเซลล์กลับมาให้บริการ")],
+             [("c", "SFP CPRI (รุ่นเดียวกับพอร์ตเดิม)", "×2"), ("c", "Fiber jumper LC-LC", ""), ("t", "Optical Power Meter", ""), ("t", "OTDR", ""), ("t", "Fiber cleaner", "")]),
+    "ber": ([("Clean หัว LC ทั้ง 2 ฝั่ง (BB และ RRU)", "สาเหตุที่พบบ่อยที่สุดของ High BER"),
+             ("วัด Rx power ที่ RiPort ที่ระบุ", "RX-LOW PWR = แสงขาเข้าต่ำกว่าเกณฑ์ SFP"),
+             ("เปลี่ยน SFP ถ้า Rx ยังต่ำ · ยังไม่หายเช็ค Fiber ขึ้นเสา (งอ/หัก)", "")],
+            [("r", "SFP CPRI (รุ่นเดียวกับพอร์ตเดิม)", "×1–2"), ("c", "Fiber jumper LC-LC", ""), ("t", "Optical Power Meter", ""), ("t", "Fiber cleaner", "")]),
+    "hw": ([("NOC สั่ง Restart อุปกรณ์ระยะไกลก่อน", "HW Partial Fault บางครั้งหายหลัง Restart"),
+            ("ถ้าไม่หาย เช็คไฟ DC (-48 V) และสาย DC เข้าอุปกรณ์", "ไฟไม่นิ่งทำให้ Radio ทำงานไม่ครบ"),
+            ("เปลี่ยน Radio/RRU ตาม PN ใน AMOS", "แล้วให้ NOC ยืนยันเซลล์กลับมาให้บริการ")],
+           [("c", "สาย DC + ขั้วต่อสำรอง", ""), ("t", "มัลติมิเตอร์ DC", "")]),
+    "vswr": ([("ขึ้นเสาเช็ค Connector ที่ RRU/RfPort ที่ระบุ", "หลวม / น้ำเข้า / ไหม้ · VSWR inf = สายหลุดหรือขาด"),
+              ("วัด VSWR/DTF ด้วย Site Master หาจุดเสีย", "VSWR > 1.5 = ผิดปกติ"),
+              ("เปลี่ยน Jumper + พันกันน้ำใหม่", "แล้วให้ NOC ยืนยัน VSWR < 1.5")],
+             [("r", "Jumper 1/2\" พร้อมหัว (ความยาวตามเดิม)", "×1"), ("c", "Connector สำรอง + เทปกันน้ำ", ""), ("t", "Site Master (VSWR/DTF)", ""), ("t", "ประแจทอร์ก", "")]),
+    "rx": ([("เช็ค Jumper/Connector ฝั่ง RX ของ Sector ที่ระบุ", "RX Imbalance = สาย RX สองเส้นรับสัญญาณไม่เท่ากัน"),
+            ("วัด VSWR/DTF ของ Branch ที่ผิดปกติ", ""),
+            ("เปลี่ยน Jumper ที่เสีย", "")],
+           [("c", "Jumper 1/2\" + Connector สำรอง", ""), ("t", "Site Master", "")]),
+    "ret": ([("เช็คสาย AISG และ RCU", ""), ("NOC สั่ง Calibrate RET", "RET Not Calibrated มักหายหลัง Calibrate"), ("ถ้า RCU เสีย (Actuator jam) เปลี่ยน RCU", "")],
             [("c", "สาย AISG สำรอง", ""), ("c", "RCU สำรอง", "")]),
-    "sync": (["เช็คสายและหัว GPS", "เช็ค Transmission ไป NTP/PTP server", "ให้ NOC เช็ค Sync status หลังแก้"],
+    "sync": ([("เช็คหัว GPS และสาย GPS", "TimeSyncIO Reference Failed = ไม่ได้สัญญาณอ้างอิงเวลา"), ("เช็ค Transmission ไป NTP/PTP server", ""), ("ให้ NOC เช็ค Sync status หลังแก้", "")],
              [("c", "หัว GPS + สาย", "")]),
-    "env": (["ตรวจไซต์ ปิดประตู/ตรวจควัน", "เช็คเซนเซอร์และกล่อง Alarm", "แจ้ง รปภ. ถ้าสงสัยบุกรุก"], []),
-    "fan": (["เปลี่ยน Fan unit", "เช็คอุณหภูมิในตู้และฟิลเตอร์"], [("r", "Fan unit สำรอง", "")]),
-    "cfg": (["ส่ง OSS/BO ตรวจ Config และ Resource ของเซลล์"], []),
-    "x2": (["NOC เช็ค Transmission และไซต์ข้างเคียงที่ X2 ชี้", "Monitor · ส่วนใหญ่หายเองเมื่อไซต์ข้างเคียงกลับมา"], []),
-    "oth": (["NOC อ่าน alarm ใน AMOS แล้วระบุต้นเหตุ"], []),
+    "env": ([("ตรวจไซต์ ปิดประตู/ตรวจควัน", ""), ("เช็คเซนเซอร์และกล่อง Alarm", ""), ("ถ้าสงสัยบุกรุก แจ้ง รปภ.", "")], []),
+    "fan": ([("เปลี่ยน Fan unit", ""), ("เช็คอุณหภูมิในตู้และฟิลเตอร์", "")], [("r", "Fan unit สำรอง", "")]),
+    "cfg": ([("ส่ง OSS/BO ตรวจ Config และ Resource ของเซลล์", "")], []),
+    "x2": ([("NOC เช็ค Transmission และไซต์ข้างเคียงที่ X2 ชี้", "X2/Xn = ลิงก์ไปไซต์อื่น ไม่ใช่อุปกรณ์ในไซต์นี้"), ("Monitor · ส่วนใหญ่หายเองเมื่อไซต์ข้างเคียงกลับมา", "")], []),
+    "oth": ([("NOC อ่าน alarm ใน AMOS แล้วระบุต้นเหตุ", "")], []),
 }
+PROMPT_VER = "v2"
+TITLE = {"pwr": "ไฟฟ้าที่ไซต์ผิดปกติ", "bat": "แบตเตอรี่ / Rectifier มีปัญหา", "cpri": "สาย Fiber (CPRI) จาก DU ไป RRU ขาด",
+         "ber": "สัญญาณ Fiber (CPRI) แย่ · แสง SFP ต่ำ", "hw": "Radio/RRU เสีย", "vswr": "สาย Jumper/Feeder มีปัญหา (VSWR สูง)",
+         "rx": "สายฝั่งรับ (RX) ไม่สมดุล", "ret": "ตัวปรับ Tilt (RET) มีปัญหา", "sync": "สัญญาณเวลา (GPS/Sync) หาย",
+         "env": "ประตู / ควัน / บุกรุกที่ไซต์", "fan": "พัดลมตู้เสีย", "cfg": "Config เซลล์ผิดพลาด",
+         "x2": "ลิงก์ X2 ไปไซต์ข้างเคียงหลุด", "oth": "alarm อื่น รอ NOC ดู"}
 
 LINE_RE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) (\w) (.{36})(.*)$")
 P_RE = re.compile(r"P:\d+->")
@@ -209,36 +229,52 @@ def _hw_units(al):
     return out
 
 
+def _level(pct):
+    return "h" if pct >= 80 else "m" if pct >= 50 else "l"
+
+
 def _conf(prim, cats, al, node):
+    """-> (pct 0..100, reason) by the same scale the prompt gives Claude."""
     if prim is None:
-        return "l", "ไม่พบ alarm ต้นเหตุ (มีแต่ secondary)"
+        return 25, "ไม่พบ alarm ต้นเหตุ (มีแต่ secondary)"
     ext = Counter(a["t"] for a in al if a["p"] == "External Alarm")
     if ext and max(ext.values()) >= 4:
-        return "l", "External Alarm ขึ้นพร้อมกันหลายพอร์ตในวินาทีเดียว · สงสัยกล่อง Alarm/Controller หรือสาย Alarm"
-    if prim in ("x2", "oth"):
-        return "l", ("มีแค่ X2/Xn · ปัญหาน่าจะอยู่ที่ Transmission หรือไซต์ข้างเคียงที่ AMOS ของไซต์นี้มองไม่เห็น"
-                     if prim == "x2" else "alarm ชนิดที่กฎยังไม่รู้จัก")
-    eq = [c for c in cats if c not in ("x2",)]
+        return 30, "External Alarm ขึ้นพร้อมกันหลายพอร์ตในวินาทีเดียว (−) · สงสัยกล่อง Alarm/Controller หรือสาย Alarm"
+    if prim == "x2":
+        return 35, "มีแค่ X2/Xn (−) · ปัญหาน่าจะอยู่ที่ Transmission หรือไซต์ข้างเคียงที่ AMOS ของไซต์นี้มองไม่เห็น"
+    if prim == "oth":
+        return 30, "alarm ชนิดที่กฎยังไม่รู้จัก (−)"
+    eq = [c for c in cats if c != "x2"]
     P = [a for a in al if P_RE.search(a["x"])]
     sec = [a for a in al if a["p"].startswith("Service ")]
     if len(eq) >= 2 and not set(eq) <= {"pwr", "bat", "env"}:
         if len(P) >= 2 and len({a["p"] for a in P}) >= 2:
-            return "m", "มี 2 alarm ต่างชนิดเป็นต้นเหตุของเซลล์เดียวกัน · ตรวจสอบก่อนเปลี่ยนอุปกรณ์"
+            return 60, "มี 2 alarm ต่างชนิดเป็นต้นเหตุของเซลล์เดียวกัน (−) · ต้องเช็คก่อนเปลี่ยนอุปกรณ์"
         if P:
-            return "h", "Ericsson ระบุความสัมพันธ์ต้นเหตุ → เซลล์ที่กระทบไว้เอง (โค้ด P/S)"
-        return "m", "มีหลายกลุ่ม alarm · เลือกตัวหลักตามลำดับความสำคัญ"
+            return 88, "Ericsson ผูกต้นเหตุ → เซลล์ด้วยโค้ด P/S (+) · มี alarm กลุ่มอื่นร่วม (−)"
+        return 65, "มีหลายกลุ่ม alarm (−) · เลือกตัวหลักตามลำดับความสำคัญ"
     if P:
-        return "h", "Ericsson ระบุความสัมพันธ์ต้นเหตุ → เซลล์ที่กระทบไว้เอง (โค้ด P/S)"
+        return 92, "Ericsson ผูกต้นเหตุ → เซลล์ด้วยโค้ด P/S (+) · ระบุอุปกรณ์/พอร์ต (+)"
     if sec:
-        return "m", "มีเซลล์กระทบแต่ไม่มีโค้ดผูกยืนยัน"
-    return "h", "alarm ชัดเจน ระบุอุปกรณ์/พอร์ต"
+        return 70, "มีเซลล์กระทบแต่ไม่มีโค้ดผูกยืนยัน (−)"
+    return 85, "alarm ชัดเจน ระบุอุปกรณ์/พอร์ต (+) · ไม่มีโค้ดผูกกับเซลล์ (−)"
+
+
+def _th_time(t):
+    """'2026-12-04 06:57:12' (AMOS prints UTC) -> '04/12 13:57' Bangkok."""
+    try:
+        from datetime import datetime, timedelta
+        x = datetime.strptime(t[:19], "%Y-%m-%d %H:%M:%S") + timedelta(hours=7)
+        return x.strftime("%d/%m %H:%M")
+    except ValueError:
+        return t[5:16]
 
 
 def _evidence(prim, al):
     """The alarm lines that decided the cause, plus the secondaries they point to (max 8)."""
     keep = [a for a in al if cat_of(a) == prim]
     keep += [a for a in al if a["p"].startswith("Service ")]
-    return [{"t": a["t"][5:16], "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in keep[:8]]
+    return [{"t": _th_time(a["t"]), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in keep[:8]]
 
 
 def diagnose(row):
@@ -251,21 +287,26 @@ def diagnose(row):
     ks = sorted(cats, key=lambda k: CAT[k][2])
     prim = ks[0] if ks else None
     cells = sorted({a["x"].split(" ")[0] for a in al if a["p"].startswith("Service ")})
-    conf, why = _conf(prim, ks, al, row.get("Node"))
+    pct, why = _conf(prim, ks, al, row.get("Node"))
+    conf = _level(pct)
     steps, parts = PLAYBOOK.get(prim or "oth", ([], []))
+    steps = [list(x) for x in steps]
+    pa = (cats.get(prim) or [None])[0] if prim else None
+    tech = (pa["p"] + " · " + re.split(r" \(", pa["x"], 1)[0][:60]) if pa else ""
     parts = [list(p) for p in parts]
     units = _hw_units(al) if prim == "hw" else []
     for u in units:
         parts.insert(0, ["r", (u["unit"] + " · " if u["unit"] else "") + u["pn"], "PNR " + u["pnr"] + " · ตัวเดิม SN " + u["sn"]])
-    alarms_key = "|".join(a["t"] + a["p"] + a["x"][:80] for a in al)
+    alarms_key = PROMPT_VER + "|" + "|".join(a["t"] + a["p"] + a["x"][:80] for a in al)
     return {
         "inc": str(row.get("INC Number", "")).strip(), "sev": row.get("Severity", ""), "status": row.get("Status", ""),
         "owner": row.get("Owner", ""), "site": str(row.get("Site", "")).strip().upper(), "node": row.get("Node", ""),
         "open": row.get("Open Date", ""), "checked": row.get("Timestamp", ""),
         "prim": prim, "cats": ks, "det": {k: _detail(k, al) for k in ks},
         "cells": len(cells), "cell_names": cells, "unav": any(a["p"] == "Service Unavailable" for a in al),
-        "conf": conf, "why": why, "steps": list(steps), "parts": parts, "units": units,
-        "evidence": _evidence(prim, al) if prim else [{"t": a["t"][5:16], "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al[:8]],
+        "conf": conf, "pct": pct, "why": why, "tech": tech, "title": TITLE[prim or "oth"], "where": "", "where_sub": "",
+        "steps": steps, "parts": parts, "units": units,
+        "evidence": _evidence(prim, al) if prim else [{"t": _th_time(a["t"]), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al[:8]],
         "n_alarms": len(al), "hash": hashlib.sha1(alarms_key.encode("utf-8")).hexdigest()[:12],
         "source": "rules",
     }
@@ -309,29 +350,38 @@ def load(gs_client, use_cache=True):
 # ---------------------------------------------------------------------------
 # Claude layer
 # ---------------------------------------------------------------------------
-PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่วิเคราะห์ Alarm Ericsson (AMOS "alt") ให้ทีมภาคสนาม NOR1/NOR2
+PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่สรุป Alarm Ericsson (AMOS "alt") ให้ทีมภาคสนาม NOR1/NOR2 อ่านจบใน 10 วินาที
 
-อินพุต: JSON ของ 1 Ticket {inc, severity, node, open_date, alarms:[{time, sev(M=Major m=minor w=warning), problem, text}]}
+อินพุต: JSON ของ 1 Ticket {inc, severity, node, open_date_th, alarms:[{time_utc, time_th, sev(M=Major m=minor w=warning), problem, text}]}
+เวลาใน AMOS เป็น UTC · time_th คือเวลาไทยแล้ว (UTC+7) ให้เทียบกับ open_date_th ด้วยเวลาไทยเท่านั้น
 
-กติกา:
-1. อ่านโค้ด P:x->y / S:y->x ใน text ก่อนอย่างอื่น: เป็นการผูกต้นเหตุ->ผลกระทบที่ Ericsson ยืนยันเอง
-2. เลือกต้นเหตุหลัก 1 ข้อ ลำดับความสำคัญ: ไฟฟ้า > แบต/Rectifier > RiLink/CPRI ขาด > Link Degraded(BER/SFP) > RRU HW Fault > VSWR > RX Imbalance > RET/ANU > Sync > Door/Smoke > Fan > Config > X2/Xn
-3. Service Degraded/Unavailable ที่เป็น secondary ไม่ใช่ต้นเหตุ ให้นับเป็นผลกระทบ (กี่เซลล์)
-4. External Alarm ให้อ่านข้อความในวงเล็บ ถ้าขึ้นพร้อมกันหลายพอร์ตในวินาทีเดียว ให้สงสัยกล่อง Alarm/Controller หรือสาย Alarm และให้ความเชื่อมั่นต่ำ
-5. ถ้า alarm ที่เลือกเป็นต้นเหตุเกิดหลังเวลาเปิด Ticket มาก (หลังหลายชั่วโมง) ให้ความเชื่อมั่นต่ำ เพราะอาจไม่ใช่ต้นเหตุของ Ticket นี้
-6. มีแต่ X2/Xn = ปัญหาอยู่ที่ Transmission หรือไซต์ข้างเคียง ความเชื่อมั่นต่ำ
-7. ถ้าเซลล์ที่ล่มเป็นชื่อไซต์อื่น ให้บอกใน where ว่าต้องไปไซต์นั้น
-8. VSWR "inf" = สายหลุดหรือขาด · VSWR > 3 = เสีย
-9. ห้ามเดาสิ่งที่ไม่มีใน alarm · ถ้ามี PN/SN ของ Radio ให้ใส่ในอะไหล่
+วิธีอ่าน:
+1. อ่านโค้ด P:x->y / S:y->x ใน text ก่อน: Ericsson ยืนยันเองว่า alarm x เป็นต้นเหตุของ y
+2. ต้นเหตุหลัก 1 ข้อ ตามลำดับ: ไฟฟ้า > แบต/Rectifier > RiLink/CPRI ขาด > Link Degraded(BER/SFP) > Radio/RRU HW Fault > VSWR > RX Imbalance > RET/ANU > Sync > Door/Smoke > Fan > Config > X2/Xn
+3. Service Degraded/Unavailable ที่เป็น secondary คือผลกระทบ ไม่ใช่ต้นเหตุ
+4. External Alarm อ่านข้อความในวงเล็บ ถ้าขึ้นพร้อมกันหลายพอร์ตในวินาทีเดียว = สงสัยกล่อง Alarm/Controller
+5. มีแต่ X2/Xn = ปัญหาอยู่ที่ Transmission หรือไซต์ข้างเคียง
+6. เซลล์ที่ล่มเป็นชื่อไซต์อื่น = ต้องไปไซต์นั้น (บอกใน where)
+7. VSWR inf / ReturnLoss 0 dB = สายหลุดหรือขาด · VSWR > 3 = เสีย
+8. ห้ามเดาสิ่งที่ไม่มีใน alarm · PN/SN/PNR ของ Radio ใส่ใน note ของอะไหล่เมื่อมีเท่านั้น
+
+วิธีเขียน (สำคัญมาก):
+- title: ภาษาคนที่ช่างอ่านเข้าใจทันที ไม่เกิน 45 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น "สาย Fiber (CPRI) จาก DU ไป RRU ขาด", "Radio RRU-4 เสีย ส่งสัญญาณไม่ได้", "ไฟ AC ไซต์ดับ" ห้ามใส่ชื่อ MO เช่น FieldReplaceableUnit=, RiLink=
+- tech: บรรทัดศัพท์เทคนิค ไม่เกิน 80 ตัวอักษร รูปแบบ "Specific Problem · MO/พอร์ต · รายละเอียดสั้น" เช่น "Link Failure · RiLink=A Not in operation · Near end RiPort A"
+- where: ไม่เกิน 30 ตัวอักษร เช่น "ไซต์ CMIA011"
+- where_sub: ไม่เกิน 45 ตัวอักษร จุดในไซต์ เช่น "Baseband RiPort A → RRU Sector 1"
+- steps: สูงสุด 3 ข้อ เรียงเช็คก่อนแล้วค่อยเปลี่ยน แต่ละข้อ {"do": คำสั่งสั้น ขึ้นต้นด้วยกริยา ไม่เกิน 55 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น -48 V, Tx/Rx power, RiPort, OTDR, Site Master, "why": เหตุผล/เกณฑ์ตัดสิน ไม่เกิน 70 ตัวอักษร หรือว่าง}
+- parts: สูงสุด 5 รายการ {"kind": "r"=ต้องเปลี่ยน | "c"=เอาไปเผื่อ | "t"=เครื่องมือ, "name": ไม่เกิน 35 ตัวอักษร, "note": PN/SN/จำนวน หรือว่าง}
+- confidence_pct: 0-100 ตามเกณฑ์
+    90-100 = Ericsson ผูกต้นเหตุ→เซลล์ด้วย P/S + ระบุอุปกรณ์/พอร์ต + ไม่มี alarm อื่นแย่ง
+    75-89  = ต้นเหตุชัด แต่ยังต้องแยกชิ้นส่วนที่หน้างาน หรือไม่มีโค้ดผูก
+    50-74  = มีหลาย alarm ที่อาจเป็นต้นเหตุ ต้องเช็คก่อนเปลี่ยนอุปกรณ์
+    0-49   = ข้อมูลไม่พอ/ผิดปกติ เช่น X2 อย่างเดียว, External Alarm ขึ้นทุกพอร์ต, alarm เกิดหลังเปิด Ticket หลายชั่วโมง
+- reason: ทำไมได้ % นี้ ไม่เกิน 160 ตัวอักษร เขียนเป็นข้อสั้นคั่นด้วย " · " ใส่ (+) หรือ (−n) ท้ายแต่ละข้อ
 
 ตอบเป็น JSON เท่านั้น ไม่มีข้อความอื่น:
-{"cause_key":"pwr|bat|cpri|ber|hw|vswr|rx|ret|sync|env|fan|cfg|x2|oth",
- "cause_th":"ปัญหาเป็นประโยคเดียว ไม่เกิน 60 ตัวอักษร",
- "where":"จุดที่ต้องไปดู/ไซต์ที่ต้องไป",
- "steps":["ขั้นตอนตามลำดับ เช็คก่อนแล้วค่อยเปลี่ยน ไม่เกิน 4 ข้อ"],
- "parts":[{"kind":"r|c|t","name":"ชื่ออะไหล่/เครื่องมือ","note":"PN/SN/จำนวน หรือว่าง"}],
- "confidence":"high|medium|low",
- "reason":"เหตุผลที่มั่นใจ/ไม่มั่นใจ 1 ประโยค"}"""
+{"cause_key":"pwr|bat|cpri|ber|hw|vswr|rx|ret|sync|env|fan|cfg|x2|oth","title":"","tech":"","where":"","where_sub":"",
+ "steps":[{"do":"","why":""}],"parts":[{"kind":"r","name":"","note":""}],"confidence_pct":0,"reason":""}"""
 
 
 def ai_enabled():
@@ -377,21 +427,41 @@ def _ai_rows(gs_client):
 def _merge(rule, ai):
     d = dict(rule)
     key = ai.get("cause_key") if ai.get("cause_key") in CAT else rule["prim"]
-    conf = {"high": "h", "medium": "m", "low": "l"}.get(ai.get("confidence"), rule["conf"])
+    try:
+        pct = max(0, min(100, int(round(float(ai.get("confidence_pct")))))) 
+    except (TypeError, ValueError):
+        pct = rule["pct"]
     agree = key == rule["prim"]
-    if not agree and conf == "h":
-        conf = "m"
+    why = str(ai.get("reason") or rule["why"])
+    if not agree and pct > 70:
+        pct = 70
+        why += " · กฎอ่านเป็น " + CAT[rule["prim"] or "oth"][1] + " (−) รอ NOC ดู"
+    steps = []
+    for x in (ai.get("steps") or [])[:3]:
+        if isinstance(x, dict) and x.get("do"):
+            steps.append([str(x["do"]), str(x.get("why") or "")])
+        elif isinstance(x, str):
+            steps.append([x, ""])
+    parts = [[p.get("kind", "c"), p.get("name", ""), p.get("note", "")] for p in (ai.get("parts") or []) if isinstance(p, dict) and p.get("name")]
     d.update({
-        "source": "ai", "ai_at": ai.get("at", ""), "prim": key, "conf": conf, "agree": agree,
-        "rule_prim": rule["prim"], "problem": ai.get("cause_th") or "", "where": ai.get("where") or "",
-        "why": ai.get("reason") or rule["why"],
-        "steps": [str(s) for s in (ai.get("steps") or rule["steps"])][:5],
-        "parts": [[p.get("kind", "c"), p.get("name", ""), p.get("note", "")] for p in (ai.get("parts") or []) if isinstance(p, dict) and p.get("name")] or rule["parts"],
+        "source": "ai", "ai_at": ai.get("at", ""), "prim": key, "pct": pct, "conf": _level(pct), "agree": agree, "rule_prim": rule["prim"],
+        "title": str(ai.get("title") or ai.get("cause_th") or rule["title"]), "tech": str(ai.get("tech") or rule["tech"]),
+        "where": str(ai.get("where") or ""), "where_sub": str(ai.get("where_sub") or ""), "why": why,
+        "steps": steps or rule["steps"], "parts": parts[:5] or rule["parts"],
     })
     if key not in d["cats"]:
         d["cats"] = [key] + d["cats"]
         d["det"] = dict(d["det"], **{key: []})
     return d
+
+
+def _payload(gs_client, d):
+    def th_open(s):
+        m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}:\d{2})", str(s or ""))
+        return "%s/%s %s" % (m.group(1).zfill(2), m.group(2).zfill(2), m.group(4)) if m else str(s or "")
+    return {"inc": d["inc"], "severity": d["sev"], "node": d["node"], "open_date_th": th_open(d["open"]),
+            "alarms": [{"time_utc": a["t"], "time_th": _th_time(a["t"]), "sev": a["s"], "problem": a["p"], "text": a["x"]}
+                       for a in parse_alarms(_raw_text(gs_client, d["inc"]))]}
 
 
 class AIError(Exception):
@@ -480,9 +550,7 @@ def run_ai_batch(gs_client, max_items=60):
         if _ai["usd"] >= _budget():
             break
         try:
-            payload = {"inc": d["inc"], "severity": d["sev"], "node": d["node"], "open_date": d["open"],
-                       "alarms": [{"time": a["t"], "sev": a["s"], "problem": a["p"], "text": a["x"]}
-                                  for a in parse_alarms(_raw_text(gs_client, d["inc"]))]}
+            payload = _payload(gs_client, d)
             res, usd = _call_claude(payload)
             _ai["usd"] += usd
             _ai["calls"] += 1
@@ -540,11 +608,10 @@ def summary(gs_client, incs=None):
     if incs:
         want = {str(i).strip().upper() for i in incs}
         allx = {k: v for k, v in allx.items() if k in want}
-    rows = [{k: d[k] for k in ("inc", "sev", "owner", "node", "site", "prim", "conf", "cells", "unav", "source")}
+    rows = [{k: d.get(k) for k in ("inc", "sev", "owner", "node", "site", "prim", "conf", "pct", "title", "cells", "unav", "source")}
             for d in allx.values()]
     for r, d in zip(rows, allx.values()):
         r["det"] = (d["det"].get(d["prim"]) or [])[:2]
-        r["problem"] = d.get("problem", "")
     return {"tickets": rows, "cat": CAT, "ai": ai_status(), "generated_at": bangkok_now().strftime("%Y-%m-%d %H:%M:%S")}
 
 
@@ -572,9 +639,7 @@ def analyze_one(gs_client, inc):
             return out
         _inflight.add(inc)
     try:
-        payload = {"inc": d["inc"], "severity": d["sev"], "node": d["node"], "open_date": d["open"],
-                   "alarms": [{"time": a["t"], "sev": a["s"], "problem": a["p"], "text": a["x"]}
-                              for a in parse_alarms(_raw_text(gs_client, inc))]}
+        payload = _payload(gs_client, d)
         try:
             res, usd = _call_claude(payload)
         except Exception as e:
