@@ -20500,6 +20500,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .am-prog-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#475569}
 .am-prog-b{height:6px;border-radius:99px;background:#e2e8f0;overflow:hidden}.am-prog-b i{display:block;height:100%;background:#2563eb;border-radius:99px}
 .am-prog-f{font-size:11.5px;color:#94a3b8}
+.am-run{font:inherit;font-size:11.5px;font-weight:700;border:1px solid #93c5fd;background:#eff6ff;color:#1d4ed8;border-radius:99px;padding:1px 10px;cursor:pointer;margin-left:4px}
 .pm-h{display:flex;flex-wrap:wrap;gap:10px 0;padding:12px 22px;border-bottom:1px solid #e2e8f0}
 .pm-h div{flex:1 1 120px;padding:0 12px;border-left:1px solid #e2e8f0;display:grid}.pm-h div:first-child{border-left:0;padding-left:0}
 .pm-h span{font-size:11px;color:#64748b}.pm-h b{font-size:16px}.pm-h small{font-size:11px;color:#94a3b8}
@@ -20650,7 +20651,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var tot = ai.total || 0, dn = Math.min(ai.done || 0, tot), pc = tot ? Math.round(dn * 100 / tot) : 0;
     var st = ai.over_budget ? '<span style="color:#b45309">ใช้ AI ครบเพดานวันนี้แล้ว · ใบที่เหลือใช้ผลจากกฎ</span>'
       : ai.running ? '<b style="color:#2563eb">กำลังอ่านรอบนี้ ' + (ai.run_sent || 0) + ' / ' + (ai.run_todo || 0) + ' ใบ</b>'
-      : dn >= tot ? '<span style="color:#15803d">ครบทุกใบแล้ว ✓</span>' : (ai.next_run ? 'รอบถัดไป ~' + esc(ai.next_run) : 'รอรอบแรก (ภายใน 10 นาทีหลัง deploy)');
+      : dn >= tot ? '<span style="color:#15803d">ครบทุกใบแล้ว ✓</span>' : (ai.next_run ? 'รอบถัดไป ~' + esc(ai.next_run) + ' ' : '') + '<button type="button" class="am-run" data-nl-airun>▶ เริ่มอ่านตอนนี้</button>';
     return '<div class="am-prog"><div class="am-prog-h"><span>Claude อ่านแล้ว <b>' + dn + ' / ' + tot + '</b> ใบ (' + pc + '%)</span><span>' + st + '</span></div>' +
       '<div class="am-prog-b"><i style="width:' + pc + '%"></i></div>' +
       '<div class="am-prog-f">AI วันนี้ ' + (ai.calls_today || 0) + ' ครั้ง · $' + (ai.usd_today || 0) + ' / เพดาน $' + ai.budget +
@@ -20722,6 +20723,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     fetch('/api/amos/ticket?ticket=' + encodeURIComponent(tid)).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('API ' + r.status)); return j; }); })
       .then(function (j) {
         if (LG.tid !== tid) return; LG.am = j; LG.pmSite = j.site || (j.diag && j.diag.site) || ''; paintAll();
+        if (j.ai && j.ai.running) amPoll();
         if (j.diag && j.diag.source !== 'ai' && j.ai && j.ai.enabled && !(j.ai.usd_today >= j.ai.budget)) {
           LG.amBusy = true; LG.amBusyAt = Date.now(); paintAll();
           var tk = setInterval(function () { var e = document.getElementById('am-sec'); if (!LG.amBusy || LG.tid !== tid) { clearInterval(tk); return; } if (e) e.textContent = Math.round((Date.now() - LG.amBusyAt) / 1000); }, 1000);
@@ -20736,6 +20738,12 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   document.addEventListener('click', function (e) {
     var o = document.getElementById('nl-ov'); if (!o || !o.contains(e.target)) return;
     var t = e.target.closest('[data-nl-tab]'); if (t) { LG.tab = t.dataset.nlTab; paintAll(); return; }
+    var ar = e.target.closest('[data-nl-airun]'); if (ar) {
+      ar.disabled = true; ar.textContent = 'กำลังเริ่ม…';
+      fetch('/api/amos/ai-run', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) { if (LG.am && LG.am.ai) { LG.am.ai.running = !!j.started || /อยู่แล้ว/.test(j.reason || ''); if (!j.started && j.reason && !/อยู่แล้ว/.test(j.reason)) LG.am.ai.last_error = j.reason; } paintAll(); amPoll(); })
+        .catch(function (x) { ar.textContent = 'เริ่มไม่ได้: ' + x.message; });
+      return;
+    }
     var pa = e.target.closest('[data-nl-pmall]'); if (pa) { o.classList.remove('on'); if (window.pmOpenSite) window.pmOpenSite(pa.dataset.nlPmall); return; }
     var ln = e.target.closest('[data-nl-line]'); if (ln && LG.am && LG.am.diag) {
       var txt = amLine(LG.am.diag), ok = function () { ln.textContent = '✓ คัดลอกแล้ว'; setTimeout(function () { ln.textContent = '📋 Copy ส่ง LINE'; }, 1500); };
@@ -20743,6 +20751,17 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(ok, fb); else fb();
     }
   });
+  // while a round is running and the AMOS tab is open, refresh the card + progress every 8 s
+  function amPoll() {
+    if (LG.pollT) return;
+    var tid = LG.tid;
+    LG.pollT = setInterval(function () {
+      var o = document.getElementById('nl-ov');
+      if (LG.tid !== tid || !o || !o.classList.contains('on') || !(LG.am && LG.am.ai && LG.am.ai.running)) { clearInterval(LG.pollT); LG.pollT = 0; return; }
+      if (LG.tab !== 'amos' || LG.amBusy) return;
+      fetch('/api/amos/ticket?ticket=' + encodeURIComponent(tid)).then(function (r) { return r.json(); }).then(function (j) { if (LG.tid === tid && j && j.ai) { j.site = j.site || LG.pmSite; LG.am = j; paintAll(); } }).catch(function () { });
+    }, 8000);
+  }
   window.__nlAmLine = function () { return LG.am && LG.am.diag ? amLine(LG.am.diag) : ''; };
   // ---- 📂 Info button: one button for OWS Log + PM + AMOS, with 3 dots telling what each tab has ----
   var IDX = { log: null, amos: null, at: 0, busy: false };
