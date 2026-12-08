@@ -20609,7 +20609,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       '<div><h4>เตรียมของ</h4>' + ((d.parts || []).length ? d.parts.map(function (p) { return '<div class="am-pt ' + (p[0] === 'r' ? 'r' : p[0] === 'c' ? 'c' : '') + '"><b>' + (p[0] === 'r' ? '🔁 ' : p[0] === 'c' ? '🧰 ' : '🔧 ') + esc(p[1]) + '</b>' + (p[2] ? '<span>' + esc(p[2]) + '</span>' : '') + '</div>'; }).join('') : '<div class="am-src">—</div>') + '</div></div>' +
       '<div class="am-why"><b>' + CFL[d.conf] + ':</b> ' + esc(d.why) + '</div>' +
       '<div><h4>หลักฐานจาก AMOS (ตรวจ ' + esc(d.checked || '') + ')</h4><div class="am-ev">' + (d.evidence || []).map(function (a) { return esc(a.t + ' ' + a.s + ' ' + a.p + '  ') + amHl(a.x); }).join('\n') +
-      (d.cats.length > 1 ? '\n+ พบร่วม: ' + esc(d.cats.filter(function (k) { return k !== d.prim; }).map(function (k) { return (LG.am.cat[k] || ['', k])[1]; }).join(' · ')) : '') + '</div><div class="am-src">' + src + '</div></div>' +
+      (d.cats.length > 1 ? '\n+ พบร่วม: ' + esc(d.cats.filter(function (k) { return k !== d.prim; }).map(function (k) { return (LG.am.cat[k] || ['', k])[1]; }).join(' · ')) : '') + '</div><div class="am-src">' + src + (LG.am.ai && LG.am.ai.enabled ? '<br>AI วันนี้: ' + (LG.am.ai.calls_today || 0) + ' ครั้ง · $' + (LG.am.ai.usd_today || 0) + ' / เพดาน $' + LG.am.ai.budget + (LG.am.ai.last_error ? ' · <span style="color:#B23A3A">ข้อผิดพลาดล่าสุด: ' + esc(LG.am.ai.last_error.slice(0, 160)) + '</span>' : '') : '') + '</div></div>' +
       '<button class="am-btn" type="button" data-nl-line>📋 Copy ส่ง LINE</button></div>';
   }
   function owsHtml() {
