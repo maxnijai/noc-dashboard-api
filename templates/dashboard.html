@@ -20496,6 +20496,10 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .amos-col{white-space:pre-wrap;font-size:11.5px;line-height:1.5;text-align:left;background:var(--bg3);border-left:3px solid #2563eb;border-radius:4px;padding:6px 8px;max-height:130px;overflow:auto;min-width:300px;color:var(--text)}
 .amos-col.lo{border-left-color:#B23A3A}.amos-col.mid{border-left-color:#d97706}.amos-col.hi{border-left-color:#15803d}
 .amos-kc{font-size:11px;color:var(--text3);margin:5px 0 2px;text-align:left}
+.am-prog{margin-top:6px;display:grid;gap:4px;max-width:520px}
+.am-prog-h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;color:#475569}
+.am-prog-b{height:6px;border-radius:99px;background:#e2e8f0;overflow:hidden}.am-prog-b i{display:block;height:100%;background:#2563eb;border-radius:99px}
+.am-prog-f{font-size:11.5px;color:#94a3b8}
 .pm-h{display:flex;flex-wrap:wrap;gap:10px 0;padding:12px 22px;border-bottom:1px solid #e2e8f0}
 .pm-h div{flex:1 1 120px;padding:0 12px;border-left:1px solid #e2e8f0;display:grid}.pm-h div:first-child{border-left:0;padding-left:0}
 .pm-h span{font-size:11px;color:#64748b}.pm-h b{font-size:16px}.pm-h small{font-size:11px;color:#94a3b8}
@@ -20642,6 +20646,16 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       '\n🛠 ทำ:\n' + (d.steps || []).map(function (x, i) { return '  ' + (i + 1) + '. ' + (Array.isArray(x) ? x[0] : x); }).join('\n') +
       (parts.length ? '\n📦 เตรียม: ' + parts.join(' / ') : '') + '\n🔎 ความเชื่อมั่น ' + pct + '%';
   }
+  function amProgress(ai, showErr) {
+    var tot = ai.total || 0, dn = Math.min(ai.done || 0, tot), pc = tot ? Math.round(dn * 100 / tot) : 0;
+    var st = ai.over_budget ? '<span style="color:#b45309">ใช้ AI ครบเพดานวันนี้แล้ว · ใบที่เหลือใช้ผลจากกฎ</span>'
+      : ai.running ? '<b style="color:#2563eb">กำลังอ่านรอบนี้ ' + (ai.run_sent || 0) + ' / ' + (ai.run_todo || 0) + ' ใบ</b>'
+      : dn >= tot ? '<span style="color:#15803d">ครบทุกใบแล้ว ✓</span>' : (ai.next_run ? 'รอบถัดไป ~' + esc(ai.next_run) : 'รอรอบแรก (ภายใน 10 นาทีหลัง deploy)');
+    return '<div class="am-prog"><div class="am-prog-h"><span>Claude อ่านแล้ว <b>' + dn + ' / ' + tot + '</b> ใบ (' + pc + '%)</span><span>' + st + '</span></div>' +
+      '<div class="am-prog-b"><i style="width:' + pc + '%"></i></div>' +
+      '<div class="am-prog-f">AI วันนี้ ' + (ai.calls_today || 0) + ' ครั้ง · $' + (ai.usd_today || 0) + ' / เพดาน $' + ai.budget +
+      (ai.last_error && showErr ? ' · <span style="color:#B23A3A">' + esc(ai.last_error.slice(0, 140)) + '</span>' : '') + '</div></div>';
+  }
   function pctCol(p) { return p >= 90 ? '#15803d' : p >= 75 ? '#65a30d' : p >= 50 ? '#b45309' : '#B23A3A'; }
   function pctBg(p) { return p >= 75 ? '#dcfce7' : p >= 50 ? '#fef3c7' : '#fde7e7'; }
   function amHtml() {
@@ -20652,10 +20666,10 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     if (!d) return '<div class="nl-empty">ไม่มีข้อมูล AMOS ของ Ticket นี้<br><small>ชีต Auto_Alarms มีเฉพาะ Node Ericsson ที่ระบบ AMOS ตรวจแล้ว (ไม่มี FBB / Transmission)</small></div>';
     var c = amCat(d), pos = c[3], pct = d.pct == null ? 0 : d.pct, col = pctCol(pct);
     var CH = ['DC', 'BB', 'CPRI', 'RRU', 'Jumper', 'ANT'];
-    var src = LG.amBusy ? '<b style="color:#2563eb">⏳ Claude กำลังวิเคราะห์ใบนี้… (ประมาณ 5–15 วินาที) · ระหว่างนี้แสดงผลจากกฎ</b>'
+    var src = LG.amBusy ? '<b style="color:#2563eb">⏳ Claude กำลังวิเคราะห์ใบนี้… <span id="am-sec">' + Math.round((Date.now() - (LG.amBusyAt || Date.now())) / 1000) + '</span> วินาที (ปกติ 5–30 วินาที) · ระหว่างนี้แสดงผลจากกฎ</b>'
       : d.source === 'ai' ? 'Claude วิเคราะห์ ' + esc(d.ai_at || '') + ' · ' + (d.agree ? 'ตรงกับกฎ ✓' : '<b style="color:#b45309">กฎเห็นต่าง (' + esc((LG.am.cat[d.rule_prim] || ['', d.rule_prim])[1]) + ')</b>')
       : 'วิเคราะห์ด้วยกฎ' + (LG.am.ai_note ? ' · ' + esc(LG.am.ai_note) : LG.am.ai && LG.am.ai.enabled ? ' · Claude ยังไม่ได้อ่านใบนี้' : '');
-    if (LG.am.ai && LG.am.ai.enabled) src += '<br>AI วันนี้ ' + (LG.am.ai.calls_today || 0) + ' ครั้ง · $' + (LG.am.ai.usd_today || 0) + ' / เพดาน $' + LG.am.ai.budget + (LG.am.ai.last_error && d.source !== 'ai' ? ' · <span style="color:#B23A3A">' + esc(LG.am.ai.last_error.slice(0, 140)) + '</span>' : '');
+    if (LG.am.ai && LG.am.ai.enabled) src += amProgress(LG.am.ai, d.source !== 'ai');
     var cells = (d.cell_names || []).map(function (x) { return x.replace(/^[A-Za-z]+=/, ''); });
     var where = d.where || ('ไซต์ ' + (d.site || '-')), whereSub = d.where_sub || (d.det[d.prim] || [])[0] || '';
     return '<div class="am2">' +
@@ -20709,7 +20723,8 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       .then(function (j) {
         if (LG.tid !== tid) return; LG.am = j; LG.pmSite = j.site || (j.diag && j.diag.site) || ''; paintAll();
         if (j.diag && j.diag.source !== 'ai' && j.ai && j.ai.enabled && !(j.ai.usd_today >= j.ai.budget)) {
-          LG.amBusy = true; paintAll();
+          LG.amBusy = true; LG.amBusyAt = Date.now(); paintAll();
+          var tk = setInterval(function () { var e = document.getElementById('am-sec'); if (!LG.amBusy || LG.tid !== tid) { clearInterval(tk); return; } if (e) e.textContent = Math.round((Date.now() - LG.amBusyAt) / 1000); }, 1000);
           fetch('/api/amos/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket: tid }) })
             .then(function (r) { return r.json(); }).then(function (k) { if (LG.tid !== tid) return; LG.amBusy = false; if (k && k.diag) { k.site = LG.pmSite; LG.am = k; } else if (k && k.error) LG.am.ai_note = k.error; paintAll(); })
             .catch(function (e) { if (LG.tid === tid) { LG.amBusy = false; LG.am.ai_note = e.message; paintAll(); } });
