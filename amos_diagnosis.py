@@ -20,6 +20,7 @@ import os
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections import Counter, OrderedDict
 
@@ -393,24 +394,64 @@ def _merge(rule, ai):
     return d
 
 
+class AIError(Exception):
+    def __init__(self, msg, usd=0.0):
+        super().__init__(msg)
+        self.usd = usd
+
+
+def _parse_json(text):
+    """The first complete {...} object in the reply (also inside ```json fences)."""
+    t = re.sub(r"```(?:json)?", "", text or "")
+    start = t.find("{")
+    while start >= 0:
+        depth, ins, esc = 0, False, False
+        for i in range(start, len(t)):
+            ch = t[i]
+            if ins:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == '"':
+                    ins = False
+            elif ch == '"':
+                ins = True
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    try:
+                        return json.loads(t[start:i + 1])
+                    except ValueError:
+                        break
+        start = t.find("{", start + 1)
+    return None
+
+
 def _call_claude(payload):
     body = json.dumps({
         "model": os.environ.get("AMOS_AI_MODEL", "claude-haiku-5-5"),
-        "max_tokens": 800,
+        "max_tokens": int(os.environ.get("AMOS_AI_MAX_TOKENS", "4000") or 4000),
         "system": PROMPT,
         "messages": [{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
     }).encode("utf-8")
     req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=body, method="POST", headers={
         "x-api-key": os.environ["ANTHROPIC_API_KEY"].strip(), "anthropic-version": "2023-06-01", "content-type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        res = json.loads(r.read().decode("utf-8"))
-    text = "".join(b.get("text", "") for b in res.get("content", []) if b.get("type") == "text")
-    m = re.search(r"\{.*\}", text, re.S)
-    if not m:
-        raise ValueError("Claude ไม่ได้ตอบเป็น JSON")
-    u = res.get("usage", {})
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            res = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise AIError("HTTP %s: %s" % (e.code, e.read().decode("utf-8", "replace")[:300]))
+    u = res.get("usage", {}) or {}
     usd = (u.get("input_tokens", 0) * AI_PRICE_IN + u.get("output_tokens", 0) * AI_PRICE_OUT) / 1e6
-    return json.loads(m.group(0)), usd
+    text = "".join(b.get("text", "") for b in res.get("content", []) if b.get("type") == "text")
+    j = _parse_json(text)
+    if not isinstance(j, dict):
+        raise AIError("Claude ไม่ได้ตอบเป็น JSON (stop_reason=%s, blocks=%s, text=%r)" % (
+            res.get("stop_reason"), [b.get("type") for b in res.get("content", [])], text[:200]), usd)
+    return j, usd
 
 
 def _budget():
@@ -434,7 +475,7 @@ def run_ai_batch(gs_client, max_items=60):
     todo = [d for inc, d in rules.items() if not (done.get(inc) and done[inc].get("hash") == d["hash"])]
     todo.sort(key=lambda d: (0 if str(d["sev"]).startswith("SA") else 1, not d["unav"]))
     ws = None
-    sent = 0
+    sent = fails = 0
     for d in todo[:max_items]:
         if _ai["usd"] >= _budget():
             break
@@ -449,10 +490,15 @@ def run_ai_batch(gs_client, max_items=60):
             ws.append_row([d["inc"], d["hash"], json.dumps(res, ensure_ascii=False), bangkok_now().strftime("%Y-%m-%d %H:%M"), round(usd, 6)],
                           value_input_option="RAW")
             sent += 1
+            fails = 0
         except Exception as e:
-            _ai["last_error"] = str(e)[:200]
-            log.warning("AMOS AI failed for %s: %s", d["inc"], e)
-            if "credit" in str(e).lower() or "401" in str(e) or "403" in str(e):
+            _ai["usd"] += getattr(e, "usd", 0.0)       # a failed reply is still billed
+            _ai["calls"] += 1 if getattr(e, "usd", 0.0) else 0
+            _ai["last_error"] = str(e)[:300]
+            fails += 1
+            log.warning("AMOS AI failed for %s: %s", d["inc"], str(e)[:400])
+            # stop the round early: 3 failures in a row means the next ones will fail the same way
+            if fails >= 3 or "credit" in str(e).lower() or "HTTP 401" in str(e) or "HTTP 403" in str(e) or "HTTP 404" in str(e):
                 break
     if sent:
         with _ai_lock:
