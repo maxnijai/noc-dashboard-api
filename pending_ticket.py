@@ -2583,6 +2583,12 @@ def build_p0_aging_detail(gs_client, group, bucket):
         log.exception("p0 aging detail: work log unreadable - detail/plan left blank")
         wl = {}
     apply_tog = _rows_have_owner_group(live_rows)
+    try:
+        import amos_diagnosis
+        amos_map, unit_map = amos_diagnosis.analysis_map(gs_client), amos_diagnosis.unit_map(gs_client)
+    except Exception:
+        log.exception("p0 aging detail: AMOS unavailable - AMOS columns left blank")
+        amos_map, unit_map = {}, {}
     out = []
     for r in live_rows:
         if str(r.get("Region", "")).strip() not in PENDING_TICKET_REGIONS:
@@ -2616,6 +2622,7 @@ def build_p0_aging_detail(gs_client, group, bucket):
                 "plan": str(w.get("plan_closed_date", "") or "").strip(),
                 "over": round((ref - tf).total_seconds() / 86400, 2) if tf else None,
                 "over_now": round((now_dt.replace(tzinfo=None) - tf.replace(tzinfo=None)).total_seconds() / 86400, 2) if tf else None,
+                "amos": amos_map.get(tid.upper(), ""), "unit": unit_map.get(tid.upper()) or {},
             })
     out.sort(key=lambda t: -(t["over"] if t["over"] is not None else -1e9))   # Over SLA, most first (explicit request)
     return {"generated_at": now_dt.strftime("%Y-%m-%d %H:%M:%S"), "group": group, "bucket": bucket,
