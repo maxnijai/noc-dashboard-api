@@ -20897,17 +20897,36 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       '<div class="a4-bx imp"><small>⚠️ ผลกระทบ</small><b>' + esc(d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์') + '</b>' +
       cells.slice(0, 6).map(function (x) { return '<span class="a4-cell">' + esc(x) + '</span>'; }).join('') + (cells.length > 6 ? '<small>+' + (cells.length - 6) + ' เซลล์</small>' : '') + '</div></div>';
     if (fu) {
-      var bad = !fp;
-      h += '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(fu + (fp ? ' พอร์ต ' + fp : '')) + '</span></div><div class="a4-ch">' +
-        '<div class="a4-unit' + (bad ? ' bad' : '') + '"><div class="a4-un">' + esc(fu) + '</div>' + (u ? '<span class="a4-mtag">' + esc(u.model) + '</span><div class="a4-us">PN ' + esc(u.pn) + '<br>SN ' + esc(u.sn) + '</div>' : '') +
-        '<div class="a4-uok">' + (bad ? '✕ ตรวจ RRU' : '✓ RRU Normal') + '</div></div>';
-      if (fp && ports.length) h += '<div class="a4-rows">' + ports.map(function (p) {
-        var x = p === fp;
-        return '<div class="a4-row' + (x ? ' bad' : '') + '"><div class="a4-port">' + esc(p) + '</div><div class="a4-wire">' + (x ? '<span class="a4-cut"><i>✕</i>CUT</span>' : '') + '</div><div class="a4-ant">📡</div><div class="a4-st">' + (x ? '✕ เสีย' : 'Normal') + '</div></div>';
+      // which ports the analysis names: "A", "A-D", "A,B", "A/C"
+      var fset = {}, mr = /^\s*([A-H])\s*-\s*([A-H])\s*$/.exec(fp);
+      if (mr) { for (var cc = mr[1].charCodeAt(0); cc <= mr[2].charCodeAt(0); cc++) fset[String.fromCharCode(cc)] = 1; }
+      else (fp.match(/[A-H]/g) || []).forEach(function (k) { fset[k] = 1; });
+      // the radio itself is faulty (HW / RX / CPRI) -> red unit; cable causes (VSWR / RET) -> unit Normal, port cut
+      var cause = d.prim || '', unitBad = /^(hw|rx|cpri|ber)$/.test(cause), cable = /^(vswr|ret)$/.test(cause);
+      var rfb = {}; ((d.sdi || {}).rf_bad || []).forEach(function (r) { if (r.fru === fu) rfb[r.port] = r; });
+      var hasRf = Object.keys(rfb).length > 0;
+      var portState = function (p) {      // '' Normal | 'cut' | 'bad'
+        if (cable) return fset[p] ? 'cut' : '';
+        if (hasRf) return rfb[p] ? 'bad' : '';
+        return unitBad ? '' : (fset[p] ? 'bad' : '');
+      };
+      var isBB = /^(BB|Baseband|DU[SL])/i.test(fu) || /^\d+$/.test(fu), word = isBB ? 'Baseband' : 'RRU';
+      if (isBB) { unitBad = true; cable = false; }
+      var where = cable ? fu + (fp ? ' พอร์ต ' + fp : '') : unitBad ? fu + (isBB ? '' : ' (ตัว Radio)') : fu + (fp ? ' พอร์ต ' + fp : '');
+      h += '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(where) + '</span></div><div class="a4-ch">' +
+        '<div class="a4-unit' + (unitBad ? ' bad' : '') + '"><div class="a4-un">' + esc(fu) + '</div>' + (u ? '<span class="a4-mtag">' + esc(u.model) + '</span><div class="a4-us">PN ' + esc(u.pn) + '<br>SN ' + esc(u.sn) + '</div>' : '') +
+        '<div class="a4-uok">' + (unitBad ? '✕ ' + word + ' เสีย' : '✓ ' + word + ' Normal') + '</div></div>';
+      if (ports.length && !isBB) h += '<div class="a4-rows">' + ports.map(function (p) {
+        var st = portState(p), r = rfb[p];
+        var lab = st === 'cut' ? '✕ เสีย' : st === 'bad' ? (r ? '✕ BP=' + r.bp : '✕ เสีย') : 'Normal';
+        return '<div class="a4-row' + (st ? ' bad' : '') + '"><div class="a4-port">' + esc(p) + '</div><div class="a4-wire">' + (st === 'cut' ? '<span class="a4-cut"><i>✕</i>CUT</span>' : '') + '</div><div class="a4-ant">📡</div><div class="a4-st">' + lab + '</div></div>';
       }).join('') + '</div>';
       else h += '<div></div>';
       h += '</div>';
-      if ((d.normal || []).length) h += '<div class="a4-okl">' + d.normal.map(function (x) { return '<div>✅ ' + esc(x) + ' <b>Normal</b></div>'; }).join('') + '</div>';
+      var fuRe = new RegExp('\\b' + fu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b');
+      var nokR = ((d.sdi || {}).nok || []).map(function (l) { return l.rru; }).filter(Boolean);
+      var nl = (d.normal || []).filter(function (x) { return !/^\s*\d+\s*$/.test(x) && !nokR.some(function (r) { return new RegExp('\\b' + r + '\\b').test(x); }) && !(unitBad && (fuRe.test(x) || (isBB && /Baseband|\bBB\b/i.test(x)))); });     // never call the faulty radio Normal
+      if (nl.length) h += '<div class="a4-okl">' + nl.map(function (x) { return '<div>✅ ' + esc(x) + ' <b>Normal</b></div>'; }).join('') + '</div>';
       h += '</div>';
     } else if ((d.normal || []).length) h += '<div class="a4-okl">' + d.normal.map(function (x) { return '<div>✅ ' + esc(x) + ' <b>Normal</b></div>'; }).join('') + '</div>';
     if ((d.steps || []).length) h += '<div class="a4-steps"><div class="a4-sec">🛠 ตรวจสอบตามรายการ</div><ol class="a4-nl">' + d.steps.map(function (x) {
