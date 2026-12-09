@@ -20672,6 +20672,26 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .a5-rcu{display:grid;gap:5px}.a5-rcu div{border:2px solid #16a34a;border-radius:8px;text-align:center;padding:5px 2px;font-size:11px;background:var(--bg2)}
 .a5-rcu div b{display:block;font-size:13px}.a5-rcu div.bad{border-color:#dc2626;background:var(--red-bg);color:#dc2626;font-weight:800}
 .a5-warn{display:flex;gap:8px;align-items:center;margin-top:8px;padding:7px 11px;border-radius:10px;background:var(--amber-bg);font-size:13px}.a5-warn b{color:var(--amber)}
+.a5-fl{border-radius:12px;border:2px solid #dc2626;background:var(--bg2);padding:10px 12px;display:grid;gap:8px}
+.a5-flr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px}
+.a5-box{border:2px solid #94a3b8;border-radius:9px;padding:5px 10px;text-align:center;font-weight:800;font-size:13.5px;background:linear-gradient(#eef2f6,#dbe3ec);color:#17212e}
+.a5-box small{display:block;font-weight:500;font-size:11px;color:#475569}
+.a5-wire{height:6px;border-radius:3px;background:#16a34a;position:relative}
+.a5-wire.weak{background:repeating-linear-gradient(90deg,#d97706 0 10px,#fbbf24 10px 16px)}.a5-wire.cut{background:repeating-linear-gradient(90deg,#dc2626 0 10px,transparent 10px 18px)}
+.a5-wire span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--bg2);border-radius:999px;padding:0 8px;font-size:11.5px;font-weight:800;white-space:nowrap}
+.a5-wire.cut span{color:#dc2626}.a5-wire.weak span{color:#b45309}
+.a5-flv{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;font-size:12px;color:var(--text2);align-items:start}.a5-flv span:last-child{text-align:right}.a5-flv span:nth-child(2){text-align:center}
+.a5-flv small{display:block;font-size:11px;color:var(--text3)}
+.a5-flm{display:grid;gap:2px;font-size:13px;background:var(--red-bg);border-radius:8px;padding:6px 9px}.a5-flm b{color:#dc2626}.a5-flm small{font-size:11px;color:var(--text3)}
+.a5-irus{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}
+.a5-iru{border-radius:12px;background:linear-gradient(#eef2f6,#dbe3ec);border:2px solid #c3ced9;padding:8px 10px;display:grid;gap:5px;color:#17212e}
+.a5-iru .top{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.a5-iru .top b{font-size:14px}.a5-iru .a5-sn{color:#475569}
+.a5-dots{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
+.a5-dots div{border-radius:6px;text-align:center;font-size:10px;padding:2px 0;border:2px solid #16a34a;background:#fff;color:#15803d;font-weight:700;line-height:1.2}
+.a5-dots div b{display:block;font-size:12px;color:#17212e}.a5-dots div.bad{border-color:#dc2626;background:#fdecea;color:#dc2626}.a5-dots div.lk{border-color:#cbd5e1;color:#64748b;font-weight:500}
+.a5-dots div.il{box-shadow:0 0 0 2px #d97706}
+.a5-leg{display:flex;flex-wrap:wrap;gap:10px;font-size:11.5px;color:var(--text2)}.a5-leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:2px solid #16a34a}
+.a5-leg i.b{border-color:#dc2626;background:#fdecea}.a5-leg i.l{border-color:#cbd5e1}.a5-leg i.a{border-color:#dc2626;box-shadow:0 0 0 2px #d97706}
 .a5-aff{padding:4px 10px;font-size:13px;color:var(--text2)}
 .a4-okl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .a4-okl div{flex:1 1 150px;background:var(--green-bg);border-radius:10px;padding:8px 10px;font-size:14px;text-align:center}.a4-okl b{color:var(--green)}
@@ -20907,6 +20927,28 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var where = d.where || ('ไซต์ ' + (d.site || '-')), whereSub = d.where_sub || (d.det[d.prim] || [])[0] || '';
     return amCard(d, c, pct, col, src, cells);
   }
+  // One CPRI link drawn as BB port ── fiber ── radio, with light levels at both ends and a plain-Thai reading of the issue
+  function amFiberLink(l) {
+    var num = function (v) { var n = parseFloat(v); return isNaN(n) ? null : n; };
+    var rxDu = num(l.rx_du), rxRu = num(l.rx_ru), dl = num(l.dl_loss), ul = num(l.ul_loss), iss = l.issue || '';
+    var noLight = l.rx_du === '-inf' || l.rx_ru === '-inf' || /No signal/i.test(iss);
+    var dead = noLight || /Disabled|No Connection|time-out/i.test(iss);
+    var meaning = noLight ? ['ไม่มีแสงผ่านสายเลย', 'สายขาด / หัวหลุด / SFP เสีย / RRU ไม่มีไฟ (เช็คไฟ RRU ก่อน)']
+      : dead ? ['ลิงก์ดับ (' + iss + ')', 'เช็คไฟ RRU ก่อน แล้ววัดแสงที่ SFP ทั้งสองฝั่ง' + (rxDu == null && rxRu == null ? ' · AMOS ไม่มีค่าแสงให้ดู' : '')]
+      : /Fiber Loss DL/i.test(iss) ? ['แสงขาไป (BB → RRU) หายมากกว่าขากลับ' + (dl != null && ul != null ? ' ' + (dl - ul).toFixed(1) + ' dB' : ''), 'หัว Fiber สกปรก / สายพับ ฝั่งใดฝั่งหนึ่ง → เช็ดหัว + เช็คแนวสาย']
+      : /Fiber Loss UL/i.test(iss) ? ['แสงขากลับ (RRU → BB) หายมากกว่าขาไป' + (dl != null && ul != null ? ' ' + (ul - dl).toFixed(1) + ' dB' : ''), 'หัว Fiber สกปรก / สายพับ → เช็ดหัว + เช็คแนวสาย']
+      : /Low RX Far/i.test(iss) ? ['แสงที่ RRU รับได้ต่ำ' + (rxRu != null ? ' (' + rxRu + ' dBm)' : ''), 'SFP ฝั่ง BB อ่อน หรือสายเสื่อม']
+      : /Low RX Near/i.test(iss) ? ['แสงที่ BB รับได้ต่ำ' + (rxDu != null ? ' (' + rxDu + ' dBm)' : ''), 'SFP ฝั่ง RRU อ่อน หรือสายเสื่อม']
+      : /BER/i.test(iss) ? ['สัญญาณผ่านแต่มี error (BER)', 'หัว Fiber สกปรก / SFP เริ่มเสีย']
+      : /Locked/i.test(iss) ? ['เซลล์ถูก Lock ไว้', 'ไม่ใช่ปัญหาสาย']
+      : [iss, ''];
+    var rx = function (v, raw) { return v == null ? (raw === '-inf' ? '<b style="color:#dc2626">ไม่มีแสง</b>' : '<span style="color:#64748b">RX ไม่มีค่า</span>') : '<b>RX ' + v + ' dBm</b>'; };
+    return '<div class="a5-fl"><div class="a5-flr"><div class="a5-box">BB<small>RiPort ' + esc(l.ril) + '</small></div>' +
+      '<div class="a5-wire' + (dead ? ' cut' : ' weak') + '"><span>' + (noLight ? '✕ ไม่มีแสง' : dead ? '✕ ลิงก์ดับ' : esc(l.len || 'Fiber')) + '</span></div>' +
+      '<div class="a5-box">' + esc(l.rru || 'Radio') + '<small>ปลายสาย</small></div></div>' +
+      '<div class="a5-flv"><span>' + rx(rxDu, l.rx_du) + '<small>ที่ BB</small></span><span>' + (dl != null ? 'Loss ขาไป ' + dl + ' / ขากลับ ' + (ul != null ? ul : '-') + ' dB' : '') + '</span><span>' + rx(rxRu, l.rx_ru) + '<small>ที่ RRU</small></span></div>' +
+      '<div class="a5-flm"><b>' + esc(meaning[0]) + '</b>' + (meaning[1] ? '<span>→ ' + esc(meaning[1]) + '</span>' : '') + (l.fromAlarm ? '<small>จาก alarm: ' + esc(iss) + '</small>' : '') + '</div></div>';
+  }
   // ---------- Equipment diagram (A + C compact): Normal row -> red point -> device panel -> what it affects ----------
   function amDiagram(d, c, fu, fp, ports, cells) {
     var cause = d.prim || '', sdi = d.sdi || {}, tot = sdi.total || {}, ev = d.evidence || [];
@@ -20918,9 +20960,17 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var real = ev.filter(function (a) { return !/^Service /.test(a.p) && !nbr.test(a.p); });
     var onFu = fu ? real.filter(function (a) { return (a.x || '').indexOf('=' + (isBB ? '1' : fu)) >= 0 && (!isBB || /FieldReplaceableUnit=1\b/.test(a.x || '')); }) : [];
     var mainAl = (onFu[0] || real[0] || {}).p || '';
-    var nok = sdi.nok || [];
+    var locked = sdi.locked || [], links = sdi.links || [];
+    var nok = (sdi.nok || []).filter(function (l) { return locked.indexOf(l.ril) < 0; });
+    var pal = (d.port_alarms || []).concat(ev);
+    if (!nok.length) pal.forEach(function (a) {       // Link Failure alarm names the RiLink; sdi link table names the radio at the far end
+      var m = /^RiLink=(\w+)/.exec(a.x || ''); if (!m || locked.indexOf(m[1]) >= 0 || !/Link/.test(a.p)) return;
+      var l = links.filter(function (x) { return x.ril === m[1]; })[0] || { ril: m[1], rru: '' };
+      if (!nok.some(function (x) { return x.ril === m[1]; })) nok.push(Object.assign({}, l, { issue: (/\(([^()]*)/.exec(a.x) || [])[1] || a.p, fromAlarm: true }));
+    });
     // which part of the chain is red
-    var seg = /^(pwr|bat)$/.test(cause) ? 'power' : cause === 'ret' ? 'rcu' : cause === 'vswr' ? 'cable' : /^(cpri|ber)$/.test(cause) ? 'fiber'
+    var dots = sdi.dots || [], dotAl = ev.some(function (a) { return /^Indoor RAP/.test(a.p); });
+    var seg = dots.length && dotAl && /^(hw|cpri|vswr|oth|rx)$/.test(cause) ? 'dot' : /^(pwr|bat)$/.test(cause) ? 'power' : cause === 'ret' ? 'rcu' : cause === 'vswr' ? 'cable' : /^(cpri|ber)$/.test(cause) ? 'fiber'
       : /^(hw|rx)$/.test(cause) ? (isBB ? 'bb' : fu ? 'rru' : 'other') : 'other';
     // RET: which RCU (AntennaUnitGroup / AntennaNearUnit) the alarms name, and the RCUs on the same group from sdi
     var retBad = {}, retAug = '';
@@ -20934,12 +20984,15 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     if ((seg === 'cable' || seg === 'rcu') && fu) ok.push(fu + ' ตัวเครื่อง');
     else if (seg === 'bb' || seg === 'power') ok.push('RRU ทุกตัว');
     if (seg === 'rcu' && rets.length && rets.some(function (r) { return !retBad[r.anu]; })) ok.push('สาย AISG หลัก');
+    var irus = []; dots.forEach(function (x) { if (irus.indexOf(x.iru) < 0) irus.push(x.iru); });
+    if (seg === 'dot') { ok = ok.filter(function (x) { return !/^RRU/.test(x); }); ok.push('IRU ' + irus.length + ' ตัว'); }
     var red = { power: ['ไฟเข้า (AC → Rectifier → แบต)', mainAl, 'เสีย'], bb: [fu === 'BB' ? 'Baseband' : fu, mainAl, 'เสีย'],
       rru: [fu, mainAl, 'เสีย'], cable: ['สาย Jumper' + (fp ? ' พอร์ต ' + fp : ''), mainAl || 'VSWR', 'เสีย'],
       fiber: ['Fiber (CPRI)' + (nok[0] ? ' RiLink ' + nok[0].ril + ' → ' + nok[0].rru : ''), nok[0] ? nok[0].issue : mainAl, 'เสีย'],
-      rcu: ['RCU ตัวที่ ' + Object.keys(retBad).sort().join(', '), mainAl, 'ไม่ตอบ'], other: [d.title || c[1], mainAl, 'เสีย'] }[seg];
+      rcu: ['RCU ตัวที่ ' + Object.keys(retBad).sort().join(', '), mainAl, 'ไม่ตอบ'], other: [d.title || c[1], mainAl, 'เสีย'],
+      dot: ['Radio Dot ไม่ตอบ ' + dots.filter(function (x) { return x.st === '0'; }).length + ' จาก ' + dots.length + ' ตัว', 'Indoor RAP No Connection', 'เสีย'] }[seg];
     var where = { power: 'ไฟ DC ในตู้', bb: 'Baseband (ในตู้)', rru: fu + ' (ตัว Radio)', cable: 'สาย Jumper · ' + fu + (fp ? ' พอร์ต ' + fp : ''),
-      fiber: red[0], rcu: red[0] + (fu ? ' · ต่อจาก ' + fu + (fp ? ' พอร์ต ' + fp : '') : ''), other: d.where || c[1] }[seg];
+      fiber: red[0], rcu: red[0] + (fu ? ' · ต่อจาก ' + fu + (fp ? ' พอร์ต ' + fp : '') : ''), other: d.where || c[1], dot: 'Radio Dot / สาย LAN ฝั่ง Indoor' }[seg];
     var h = '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(where) + '</span></div>';
     if (ok.length) h += '<div class="a5-ok">✅ ' + ok.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + ' <b>Normal</b></div><div class="a5-ln bad"></div>';
     h += '<div class="a5-red"><span class="ic">✕</span><span class="nm">' + esc(red[0]) + (red[1] ? '<small>' + esc(red[1]) + '</small>' : '') + '</span><span class="st">' + red[2] + '</span></div>';
@@ -20974,11 +21027,21 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       if (rets.length) panel += '<div class="a5-cab">สาย AISG → RCU ' + rets.length + ' ตัว' + (rets[0].pn ? ' <span class="a4-mtag">' + esc(rets[0].pn) + '</span>' : '') + '</div><div class="a5-rcu" style="grid-template-columns:repeat(' + Math.min(rets.length, 6) + ',minmax(0,1fr))">' +
         rets.map(function (r) { var b = retBad[r.anu] || r.st === '0'; return '<div class="' + (b ? 'bad' : '') + '"><b>' + esc(r.anu) + '</b>' + (b ? '✕' : 'OK') + '</div>'; }).join('') + '</div>';
     } else if (seg === 'fiber' && nok[0]) {
-      var l = nok[0];
-      panel = '<div class="a5-dev bad"><div class="top"><b>RiLink ' + esc(l.ril) + '</b><span>BB → ' + esc(l.rru) + '</span></div><div class="a5-sn">' +
-        esc([l.len ? 'ยาว ' + l.len : '', l.rx_du && l.rx_du !== 'NA' ? 'RX ฝั่ง BB ' + l.rx_du + ' dBm' : '', l.rx_ru && l.rx_ru !== 'NA' ? 'RX ฝั่ง RRU ' + l.rx_ru + ' dBm' : '', l.dl_loss ? 'DL loss ' + l.dl_loss + ' dB' : ''].filter(Boolean).join(' · ')) + '</div></div>';
+      panel = nok.slice(0, 3).map(amFiberLink).join('');
+    } else if (seg === 'dot') {
+      var il = {}; pal.forEach(function (a) { var m = /FieldReplaceableUnit=(IRU-[\d-]+),RdiPort=(\d+)/.exec(a.x || ''); if (m && /Insertion Loss/.test(a.p)) il[m[1] + ':' + m[2]] = 1; });
+      panel = '<div class="a5-irus">' + irus.map(function (iu) {
+        var ds = dots.filter(function (x) { return x.iru === iu; }), lk = links.filter(function (l) { return l.rru === iu; })[0];
+        var nOk = ds.filter(function (x) { return x.st === '1'; }).length, nBad = ds.filter(function (x) { return x.st === '0'; }).length;
+        return '<div class="a5-iru"><div class="top"><b>' + esc(iu) + '</b>' + (ds[0] && ds[0].iru_type ? '<span class="a4-mtag">' + esc(ds[0].iru_type) + '</span>' : '') +
+          (lk ? '<span class="a5-sn">RiLink ' + esc(lk.ril) + ' · Fiber ' + (lk.res === 'NOK' ? '✕' : 'OK') + '</span>' : '') + '</div>' +
+          '<div class="a5-sn"><b style="color:#15803d">' + nOk + ' ตอบ</b> · <b style="color:#dc2626">' + nBad + ' ไม่ตอบ</b></div><div class="a5-dots">' +
+          ds.map(function (x) { var cl = x.st === '1' ? 'ok' : x.st === 'L' ? 'lk' : 'bad'; return '<div class="' + cl + (il[iu + ':' + x.port] ? ' il' : '') + '" title="' + esc(x.rd) + '"><b>' + esc(x.port) + '</b>' + (cl === 'ok' ? '✓' : cl === 'lk' ? 'Lock' : '✕') + '</div>'; }).join('') + '</div></div>';
+      }).join('') + '</div><div class="a5-leg"><span><i></i>ตอบ</span><span><i class="b"></i>ไม่ตอบ</span><span><i class="l"></i>Lock ไว้</span>' + (Object.keys(il).length ? '<span><i class="a"></i>Insertion Loss สูง (สาย LAN)</span>' : '') + '</div>';
     }
     if (panel) h += '<div class="a5-zoom">' + panel + '</div>';
+    var lockAl = pal.filter(function (a) { var m = /^RiLink=(\w+)/.exec(a.x || ''); return m && locked.indexOf(m[1]) >= 0 && /Link/.test(a.p); });
+    if (lockAl.length) h += '<div class="a5-warn">ⓘ <span><b>RiLink ' + esc(locked.join(', ')) + ' · Link Failure</b> → ' + esc(links.filter(function (l) { return locked.indexOf(l.ril) >= 0; }).map(function (l) { return l.rru; }).join(', ')) + ' · เซลล์ถูก Lock ไว้ → ไม่ใช่ต้นเหตุ</span></div>';
     // abnormal but not the cause (orange)
     if (seg !== 'fiber' && seg !== 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ไม่ใช่ต้นเหตุใบนี้ แต่ควรเช็คถ้าขึ้นไซต์</span></div>';
     else if (seg === 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ควรเช็ดหัว Fiber</span></div>';
