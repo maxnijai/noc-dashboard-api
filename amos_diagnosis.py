@@ -154,6 +154,8 @@ def cat_of(a):
         return "hw"
     if p.startswith("Linearization"):
         return "hw"
+    if p in ("SW Error", "Resource Configuration Failure", "Unit Restart") and re.search(r"FieldReplaceableUnit=(" + RADIO_RE + r")", t):
+        return "hw"          # software fault inside a radio: same field work as a radio fault (log, reset, replace)
     if p == "HW Fault":
         return "ret"
     if p.startswith("VSWR") or p == "RF Reflected Power High" or p == "Indoor RAP Cable Insertion Loss":
@@ -402,7 +404,9 @@ def diagnose(row):
     warn = [x for x in (("lga: " + lga["warn"]) if lga.get("warn") else "", ("sdi: " + sdi["warn"]) if sdi.get("warn") else "") if x]
     if sdi.get("coli"):
         warn.append("sdi: บัญชี AMOS ไม่มีสิทธิ์ COLI ค่าแสง SFP / VSWR สด เป็น NA")
-    first_t = min((a["t"] for a in al if not a["p"].startswith("Service ")), default=min((a["t"] for a in al), default=""))
+    # "since" = the first root-cause alarm; X2 / XnC to neighbour sites and cell alarms only when nothing else exists
+    first_t = min((a["t"] for a in al if cat_of(a) not in (None, "x2")),
+                  default=min((a["t"] for a in al if not a["p"].startswith("Service ")), default=min((a["t"] for a in al), default="")))
     return {
         "inc": str(row.get("INC Number", "")).strip(), "sev": row.get("Severity", ""), "status": row.get("Status", ""),
         "owner": row.get("Owner", ""), "site": str(row.get("Site", "")).strip().upper(), "node": row.get("Node", ""),
@@ -417,7 +421,8 @@ def diagnose(row):
         "sdi": {k: sdi.get(k) for k in ("ok", "warn", "total", "nok", "rf_bad", "alarms", "coli", "errors", "rets")},
         "sdi_ai": AX.sdi_for_ai(sdi), "lga_ai": AX.lga_for_ai(lga),
         "units_sdi": _unit_info(al, sdi, _fault(al, sdi)[0]) if prim in RADIO_CATS else [],
-        "units_all": [{k: u.get(k) for k in ("fru", "board", "pn", "sn")} for u in (sdi.get("units") or [])] if prim in RADIO_CATS else [], "data_warn": warn, "noc": [], "normal": _normal_from_sdi(al, sdi) if prim in RADIO_CATS else [],
+        "units_all": [{k: u.get(k) for k in ("fru", "board", "pn", "sn", "fault")} for u in (sdi.get("units") or [])][:24],
+        "ports_all": sdi.get("ports") or {}, "data_warn": warn, "noc": [], "normal": _normal_from_sdi(al, sdi) if prim in RADIO_CATS else [],
         "fault_ports": (sdi.get("ports") or {}).get(_fault(al, sdi)[0], []) if prim in RADIO_CATS else [],
         "fault_unit": _fault(al, sdi)[0] if prim in RADIO_CATS else "", "fault_port": _fault(al, sdi)[1] if prim in RADIO_CATS else "",
         "n_alarms": len(al), "hash": hashlib.sha1(alarms_key.encode("utf-8")).hexdigest()[:12],
@@ -585,6 +590,29 @@ def _remember(inc_hash_res, at):
         _ai["rows"], _ai["by_hash"] = rows, bh
 
 
+def _ai_fu(rule, ai, key):
+    return str((rule.get("fault_unit") if key == "ret" and rule.get("fault_unit") else ai.get("fault_unit")) or rule.get("fault_unit") or "")
+
+
+def _units_for(rule, ai, key):
+    """Model / PN / SN of the unit Claude points at (it may differ from the rules' choice)."""
+    fu = _ai_fu(rule, ai, key)
+    have = list(rule.get("units_sdi") or [])
+    if key not in RADIO_CATS or not fu or any(u.get("fru") == fu for u in have):
+        return have
+    bb = re.match(r"^(BB|Baseband|DU[SL])", fu, re.I)
+    for u in rule.get("units_all") or []:
+        if u.get("fru") == fu or (bb and BB_BOARD.match(u.get("board", ""))):
+            return [{"fru": "BB" if bb else fu, "model": re.sub(r"\*$", "", u.get("board", "")), "pn": u.get("pn", ""),
+                     "sn": u.get("sn", ""), "fault": u.get("fault", "")}] + have
+    return have
+
+
+def _ports_for(rule, ai, key):
+    fu = _ai_fu(rule, ai, key)
+    return (rule.get("ports_all") or {}).get(fu) or rule.get("fault_ports") or []
+
+
 def _merge(rule, ai):
     d = dict(rule)
     key = ai.get("cause_key") if ai.get("cause_key") in CAT else rule["prim"]
@@ -614,6 +642,8 @@ def _merge(rule, ai):
         # RET: the driving radio comes from the sdi RET table (the alarm does not name it); trust that over Claude's guess
         "fault_unit": str((rule.get("fault_unit") if key == "ret" and rule.get("fault_unit") else ai.get("fault_unit")) or rule.get("fault_unit") or "")[:20],
         "fault_port": str((rule.get("fault_port") if key == "ret" and rule.get("fault_unit") else ai.get("fault_port")) or rule.get("fault_port") or "")[:6],
+        "units_sdi": _units_for(rule, ai, key),
+        "fault_ports": _ports_for(rule, ai, key),
     })
     if key not in d["cats"]:
         d["cats"] = [key] + d["cats"]
@@ -990,8 +1020,9 @@ def line_text(d):
     steps = [(x[0] if isinstance(x, (list, tuple)) else str(x)) for x in (d.get("steps") or [])]
     cells = [re.sub(r"^[A-Za-z]+=", "", c) for c in (d.get("cell_names") or [])]
     alarms = []
-    for a in d.get("evidence") or []:
-        if not a.get("p", "").startswith("Service ") and a["p"] not in alarms:
+    nbr = re.compile(r"^(External Link|XnC|X2|Xn |Inter Node)", re.I)      # neighbour-site links: listed last, only if nothing else
+    for a in sorted(d.get("evidence") or [], key=lambda a: bool(nbr.match(a.get("p", "")))):
+        if not a.get("p", "").startswith("Service ") and a["p"] not in alarms and not (alarms and nbr.match(a["p"])):
             alarms.append(a["p"])
     lines = []
     if pct < 50:
