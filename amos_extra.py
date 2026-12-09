@@ -191,6 +191,8 @@ def sdi_summary(text, node="", site="", alt_text=""):
         if im and im.group(4) in ("OK", "OKW", "NOK", "NT") and re.search(r"\(", ln):
             rru = re.search(r"(RRU-?\w+|AuxPiu=[\w-]+|RU-?\w+)", im.group(6))
             issue = re.split(r"\)\s+", ln.strip())[-1].strip() if ")" in ln else ""
+            mi = re.search(r"[A-Z][a-z].*$", issue)       # drop board / radio names sdi prints before the issue text
+            issue = mi.group(0) if mi else issue
             links.append({"id": im.group(1), "ril": im.group(2), "res": im.group(4), "rru": rru.group(1) if rru else im.group(6), "issue": issue[:90]})
     # optics per link (needs COLI permission; NA otherwise) and length/MO from the link table
     optic = {r.get("ID"): r for r in _rows_after(t, ["DlLoss", "UlLoss"])}
@@ -251,6 +253,16 @@ def sdi_summary(text, node="", site="", alt_text=""):
             if re.match(r"^\d+\s", ln.strip()):
                 al.append(re.sub(r"\s+", " ", ln.strip())[:200])
     out["alarms"] = al[:6]
+    # RET motors (RCU) and which radio's AISG port drives them: AntennaUnitGroup=2,AntennaNearUnit=1 ; ST ; TYPE ; PRODUCTNR ; REV ; UNIQUEID ; RfPort
+    rets = []
+    for r in _rows_after(t, ["AntennaNearUnit", "UNIQUEID"]):
+        m = re.search(r"AntennaUnitGroup=(\d+),AntennaNearUnit=(\d+)", r.get("AntennaNearUnit", ""))
+        fp = re.search(r"FieldReplaceableUnit=([\w-]+)(?:,RfPort=(\w+))?", r.get("RfPort", ""))
+        if m:
+            rets.append({"aug": m.group(1), "anu": m.group(2), "st": (r.get("ST") or "").strip(), "type": r.get("TYPE", ""),
+                         "pn": r.get("PRODUCTNR", ""), "sn": r.get("UNIQUEID", ""),
+                         "fru": fp.group(1) if fp else "", "port": (fp.group(2) or "") if fp else ""})
+    out["rets"] = rets[:24]
     er = re.search(r"Errors:\n(.*?)Please check", t, re.S)
     if er:
         out["errors"] = [x.strip(" -\t") for x in er.group(1).splitlines() if x.strip(" -\t")][:3]

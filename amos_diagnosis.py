@@ -299,6 +299,12 @@ def _fault(al, sdi):
         if not re.search(r"Link|SFP|Ethernet|Clock|Sync|Time|SoCC|External|Door|Power|Battery|Fan|Temperature", a["p"], re.I) and _bb_unit(a["x"], sdi):
             # HW alarm on the baseband itself (FieldReplaceableUnit=1 / BBxxxx); link alarms there are about the CPRI link
             return "BB", ""
+        # RET / RCU alarm (AntennaUnitGroup=2,AntennaNearUnit=1): the radio whose AISG port drives that RCU, from sdi
+        m = re.search(r"AntennaUnitGroup=(\d+),AntennaNearUnit=(\d+)", a["x"])
+        if m and re.search(r"RET|Tilt|HW Fault|Antenna", a["p"], re.I):
+            for r in (sdi or {}).get("rets") or []:
+                if (r["aug"], r["anu"]) == m.groups() and r.get("fru"):
+                    return r["fru"], r.get("port", "")
     for r in (sdi or {}).get("rf_bad") or []:
         return r.get("fru", ""), r.get("port", "")
     for l in (sdi or {}).get("nok") or []:
@@ -338,13 +344,15 @@ def _normal_from_sdi(al, sdi):
     return out[:3]
 
 
-def _unit_info(al, sdi):
+def _unit_info(al, sdi, extra=""):
     """Model / product number / serial of the radio the root-cause alarm names, from sdi (or the alarm's own PN/SN)."""
     frus = []
     for a in al:
         m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(" + RADIO_RE + r"|\d+)", a["x"])
         if m and m.group(1) not in frus and not a["p"].startswith("Service "):
             frus.append(m.group(1))
+    if extra and extra != "BB" and extra not in frus:
+        frus.insert(0, extra)          # the radio that drives a faulty RET (not named by the alarm itself)
     for l in (sdi or {}).get("nok", []) or []:
         if l.get("rru") and l["rru"] not in frus:
             frus.append(l["rru"])
@@ -406,9 +414,9 @@ def diagnose(row):
         "evidence": _evidence(prim, al, local) if prim else [{"t": _th_time(a["t"], local), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al[:8]],
         "tz": "Local" if local else "UTC", "since": _th_time(first_t, local) if first_t else "",
         "lga": {k: lga.get(k) for k in ("ok", "warn", "n", "groups", "more", "first", "span")},
-        "sdi": {k: sdi.get(k) for k in ("ok", "warn", "total", "nok", "rf_bad", "alarms", "coli", "errors")},
+        "sdi": {k: sdi.get(k) for k in ("ok", "warn", "total", "nok", "rf_bad", "alarms", "coli", "errors", "rets")},
         "sdi_ai": AX.sdi_for_ai(sdi), "lga_ai": AX.lga_for_ai(lga),
-        "units_sdi": _unit_info(al, sdi) if prim in RADIO_CATS else [],
+        "units_sdi": _unit_info(al, sdi, _fault(al, sdi)[0]) if prim in RADIO_CATS else [],
         "units_all": [{k: u.get(k) for k in ("fru", "board", "pn", "sn")} for u in (sdi.get("units") or [])] if prim in RADIO_CATS else [], "data_warn": warn, "noc": [], "normal": _normal_from_sdi(al, sdi) if prim in RADIO_CATS else [],
         "fault_ports": (sdi.get("ports") or {}).get(_fault(al, sdi)[0], []) if prim in RADIO_CATS else [],
         "fault_unit": _fault(al, sdi)[0] if prim in RADIO_CATS else "", "fault_port": _fault(al, sdi)[1] if prim in RADIO_CATS else "",
@@ -603,8 +611,9 @@ def _merge(rule, ai):
         "steps": steps or rule["steps"], "parts": parts[:6] or rule["parts"],
         "noc": [str(x)[:90] for x in (ai.get("noc") or []) if x][:2],
         "normal": [str(x)[:30] for x in (ai.get("normal") or []) if x][:3] or rule.get("normal") or [],
-        "fault_unit": str(ai.get("fault_unit") or rule.get("fault_unit") or "")[:20],
-        "fault_port": str(ai.get("fault_port") or rule.get("fault_port") or "")[:6],
+        # RET: the driving radio comes from the sdi RET table (the alarm does not name it); trust that over Claude's guess
+        "fault_unit": str((rule.get("fault_unit") if key == "ret" and rule.get("fault_unit") else ai.get("fault_unit")) or rule.get("fault_unit") or "")[:20],
+        "fault_port": str((rule.get("fault_port") if key == "ret" and rule.get("fault_unit") else ai.get("fault_port")) or rule.get("fault_port") or "")[:6],
     })
     if key not in d["cats"]:
         d["cats"] = [key] + d["cats"]
@@ -1000,8 +1009,11 @@ def line_text(d):
     lines.append("⚠️ " + impact)
     if cells:
         lines.append("📶 Cell ที่กระทบ: " + ", ".join(cells[:8]) + (" +%d" % (len(cells) - 8) if len(cells) > 8 else ""))
-    if d.get("normal"):
-        lines.append("✅ Normal: " + " / ".join(d["normal"]))
+    bad_names = [x for x in [d.get("fault_unit")] + [l.get("rru") for l in (d.get("sdi") or {}).get("nok") or []] if x]
+    normal = [x for x in d.get("normal") or [] if not re.fullmatch(r"\s*\d+\s*", x)
+              and not any(re.search(r"\b" + re.escape(b) + r"\b", x) for b in bad_names)]
+    if normal:
+        lines.append("✅ Normal: " + " / ".join(normal))
     if steps:
         lines.append("🛠 ตรวจสอบตามรายการ:")
         lines += ["  %d. %s" % (i + 1, x) for i, x in enumerate(steps)]
