@@ -285,6 +285,7 @@ def _evidence(prim, al, local=False):
 
 
 RADIO_CATS = ("cpri", "ber", "hw", "vswr", "rx", "ret")
+RADIO_RE = r"RRU-?\w+|ARU-?\w+|AAS-?\w+|IRU-[\w-]+|RD-[\w-]+|AIR[\w-]*"
 
 
 def _fault(al, sdi):
@@ -292,7 +293,7 @@ def _fault(al, sdi):
     for a in al:
         if a["p"].startswith("Service "):
             continue
-        m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(RRU-?\w+)(?:,RfPort=(\w))?", a["x"])
+        m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(" + RADIO_RE + r")(?:,RfPort=(\w))?", a["x"])
         if m:
             return m.group(1), m.group(2) or ""
     for r in (sdi or {}).get("rf_bad") or []:
@@ -319,7 +320,7 @@ def _unit_info(al, sdi):
     """Model / product number / serial of the radio the root-cause alarm names, from sdi (or the alarm's own PN/SN)."""
     frus = []
     for a in al:
-        m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(RRU-?\w+|\d+)", a["x"])
+        m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(" + RADIO_RE + r"|\d+)", a["x"])
         if m and m.group(1) not in frus and not a["p"].startswith("Service "):
             frus.append(m.group(1))
     for l in (sdi or {}).get("nok", []) or []:
@@ -383,7 +384,8 @@ def diagnose(row):
         "lga": {k: lga.get(k) for k in ("ok", "warn", "n", "groups", "more", "first", "span")},
         "sdi": {k: sdi.get(k) for k in ("ok", "warn", "total", "nok", "rf_bad", "alarms", "coli", "errors")},
         "sdi_ai": AX.sdi_for_ai(sdi), "lga_ai": AX.lga_for_ai(lga),
-        "units_sdi": _unit_info(al, sdi) if prim in RADIO_CATS else [], "data_warn": warn, "noc": [], "normal": _normal_from_sdi(al, sdi) if prim in RADIO_CATS else [],
+        "units_sdi": _unit_info(al, sdi) if prim in RADIO_CATS else [],
+        "units_all": [{k: u.get(k) for k in ("fru", "board", "pn", "sn")} for u in (sdi.get("units") or [])] if prim in RADIO_CATS else [], "data_warn": warn, "noc": [], "normal": _normal_from_sdi(al, sdi) if prim in RADIO_CATS else [],
         "fault_ports": (sdi.get("ports") or {}).get(_fault(al, sdi)[0], []) if prim in RADIO_CATS else [],
         "fault_unit": _fault(al, sdi)[0] if prim in RADIO_CATS else "", "fault_port": _fault(al, sdi)[1] if prim in RADIO_CATS else "",
         "n_alarms": len(al), "hash": hashlib.sha1(alarms_key.encode("utf-8")).hexdigest()[:12],
@@ -872,7 +874,7 @@ def ai_status():
 def ticket(gs_client, inc):
     d = load(gs_client).get(str(inc or "").strip().upper())
     if d:
-        d = dict(d, line=line_text(d))
+        d = dict(d, line=line_text(d), unit=unit_of(d))
         d.pop("sdi_ai", None)
         d.pop("lga_ai", None)
     return {"found": bool(d), "diag": d, "cat": CAT, "chain": CHAIN, "ai": ai_status()}
@@ -985,6 +987,61 @@ def line_text(d):
         lines.append("⚠ ข้อมูล lga/sdi ไม่ตรง Node · ใช้เฉพาะ alarm ปัจจุบัน")
     lines.append("🔎 ความเชื่อมั่น %d%% (%s)" % (pct, "Claude" if d.get("source") == "ai" else "กฎ"))
     return "\n".join(lines)
+
+
+def unit_of(d):
+    """The radio / baseband the analysis points at, for the "🔧 อุปกรณ์ (AMOS)" column and GGS column AMOS_Unit.
+    {} when the cause is not in a radio or baseband (power, battery, door, sync, X2 ...)."""
+    if not d or d.get("prim") not in RADIO_CATS:
+        return {}
+    al = d.get("evidence") or []
+    sdi = d.get("sdi") or {}
+    units = {u.get("fru"): u for u in (d.get("units_all") or [])}
+    name, port, link = d.get("fault_unit") or "", d.get("fault_port") or "", ""
+    bb = None
+    for a in al:      # a root-cause alarm on the baseband (FieldReplaceableUnit=1 / BBxxxx board)
+        m = re.search(r"FieldReplaceableUnit=(\d+)\b", a.get("x", ""))
+        if m and not a.get("p", "").startswith("Service "):
+            u = units.get(m.group(1))
+            if u and re.match(r"BB|Baseband|DU|RANP", u.get("board", ""), re.I):
+                bb = (m.group(1), u)
+                break
+    nok = (sdi.get("nok") or [])
+    if d.get("prim") in ("cpri", "ber") and nok:
+        l = nok[0]
+        name = name or l.get("rru", "")
+        link = "RiLink " + l.get("ril", "") if l.get("ril") else ""
+        if not name and bb:
+            name = "BB"
+    elif bb and not name:
+        name = "BB"
+    if not name:
+        return {}
+    u = bb[1] if name == "BB" and bb else units.get(name, {})
+    model = re.sub(r"\*$", "", u.get("board", ""))
+    mism = any(("Node อื่น" in w or "IP ไม่ตรง" in w or "ไซต์" in w) and w.startswith("sdi") for w in d.get("data_warn") or [])
+    return {"name": name, "model": model if not mism else "", "port": port, "link": link, "sn": "" if mism else u.get("sn", ""),
+            "pn": "" if mism else u.get("pn", ""), "low": (d.get("pct") or 0) < 50, "mism": mism}
+
+
+def unit_text(u, sn=True):
+    """'RRU-5 · RRU4432B28 · พอร์ต A · SN EA8B909644' (GGS AMOS_Unit) · '-' when there is no radio / baseband."""
+    if not u:
+        return "-"
+    t = " · ".join(x for x in (u["name"], u.get("model"), ("พอร์ต " + u["port"]) if u.get("port") else "", u.get("link"),
+                                ("SN " + u["sn"]) if sn and u.get("sn") else "") if x)
+    if u.get("low"):
+        t += " (?) รอ NOC ยืนยัน"
+    return t
+
+
+def unit_map(gs_client):
+    """{TICKETID: unit dict} for every ticket AMOS has read; {} when the sheet cannot be read."""
+    try:
+        return {inc: unit_of(d) for inc, d in load(gs_client).items()}
+    except Exception:
+        log.exception("AMOS unit map unavailable")
+        return {}
 
 
 def analysis_map(gs_client):

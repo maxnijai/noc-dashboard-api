@@ -274,14 +274,16 @@ def normalize_group_problem(v):
 # ---------------------------------------------------------------------------
 _GP_TEMPLATE_RE = re.compile(r"Team on progress fixing/wait update from team", re.I)
 _GP_TODAY_RE = re.compile(r"(เข้าเปลี่ยน|เข้าแก้ไข)(ต่อ)?\s*วันนี้")
-_GP_NO_STOCK_RE = re.compile(r"no ?spare|ไม่มีของ|ของหมด", re.I)
+_GP_NO_STOCK_RE = re.compile(r"no\s*spare|ไม่มีของ|ของหมด|(spare|สแปร์|อะไหล่|ของ)\s*(ขาด|หมด)", re.I)
 _GP_RULES = [
     (r"รถ(รถ)?ชน|ก่อสร้าง|ขุด", "34.Fiber optic – Accident/Construction damage", "อุบัติเหตุ/ก่อสร้าง"),
     (r"ขโมย|stolen", "26.Difficult work - Site equipment was stolen", "อุปกรณ์ถูกขโมย"),
     (r"ของที่เบิก.*(ไม่มี|เสีย|ใช้ไม่ได้)|ของเสียก่อนเปลี่ยน|\bDOA\b", "3.Spare part - Damaged before replace", "ของที่เบิกมาใช้ไม่ได้"),
-    (r"ไม่มี(ของ)?ให้เบิก", "2.Spare part - Unavailable on hand", "ไม่มีของให้เบิก"),
-    (r"ในพื้นที่ไม่มี|ไม่มีของในพื้นที่|no ?spare|ของหมด|ยังไม่มีของ|ส่วนกลาง|รอจัดซื้อ", "1.Spare part - Unavailable from TRUE", "ไม่มีของ / แจ้งเบิกรอของ"),
-    (r"เบิก|รอเปลี่ยนอุปกรณ์|รอของ|รอ\s*sim", "4.Spare part - Awaiting replacement", "รอเบิก/รอเปลี่ยนอุปกรณ์"),
+    (r"ไม่มี\s*(ของ|spare\s*(part)?|สแปร์|อะไหล่)?\s*ให้เบิก", "2.Spare part - Unavailable on hand", "ไม่มีของให้เบิก"),
+    (r"ในพื้นที่ไม่มี|ไม่มีของในพื้นที่|no\s*spare|ของหมด|ยังไม่มีของ|ส่วนกลาง|รอจัดซื้อ"
+     r"|(spare\s*(part)?|สแปร์(พาร์ท|พาส)?|อะไหล่|ของ)\s*(ขาด|หมด|ไม่มี|ไม่พอ)"
+     r"|(ขาด|ไม่มี)\s*(spare|สแปร์|อะไหล่)|out\s*of\s*stock", "1.Spare part - Unavailable from TRUE", "Spare ขาด / ของหมด"),
+    (r"เบิก|รอเปลี่ยน|รอของ|รอ\s*(sim|spare|สแปร์|อะไหล่|อุปกรณ์)|ส่งซ่อม", "4.Spare part - Awaiting replacement", "รอเบิก/รอเปลี่ยนอุปกรณ์"),
     (r"สามารถเข้า.{0,20}ได้|ขอเลื่อน|เปิดประตู|นัด(เข้า|วัน)", "9.Site Access - Permission approved; awaiting entry schedule", "ได้รับอนุญาต รอวันเข้า"),
     (r"ไม่อนุญาต|ตึกปิด|รปภ|ยื่นหนังสือ|ยื่นเอกสาร|ทหาร|โรงพยาบาล|รพ\.?\s", "8.Site Access - Requesting or pending approval", "ขออนุญาตเข้าพื้นที่"),
     (r"BO-?RAN|back ?office|vendor", "16.External Support - Back office/Vendor", "รอ BO/Vendor"),
@@ -351,6 +353,16 @@ EXPORT_HEADER = [
     "AMOS Analysis",  # column AB: AMOS root-cause analysis (amos_diagnosis) + P'Kasem's manual comment (KasemComment tab) when there is one
     "Group_Problem (Team)",  # column AC: the NSA3/4-* value the team picked; column P then carries the customer-template wording
 ]
+
+# Column AE "AMOS_Unit" (radio / baseband AMOS points at, with model + SN) is written after AD in the mirror sheet and
+# appended as the last column of the Excel export, so no existing column moves.
+UNIT_HEADER = "AMOS_Unit"
+
+
+def _unit_col(t):
+    import amos_diagnosis
+    return amos_diagnosis.unit_text(t.get("amos_unit") or {}, sn=True) if t.get("amos_analysis") else ""
+
 
 # Column AD "Detail (EN)" exists ONLY in the mirror sheet (export_to_external_sheet), not in EXPORT_HEADER, so the
 # Excel / Google Sheet export buttons keep their 29 columns. Sheets translates column R itself (free, no API key). One MAP formula in AD2 covers every row; it is
@@ -1284,8 +1296,8 @@ def export_to_external_sheet(gs_client, tickets, insert_time_str):
     # A Sheets write past the grid's edge fails outright, so grow the grid first if the new
     # right-most column (or more rows than before) doesn't fit. Only ever adds, never removes.
     try:
-        if ws.col_count < len(EXPORT_HEADER) + 1:   # +1 = column AD (Detail EN)
-            ws.add_cols(len(EXPORT_HEADER) + 1 - ws.col_count)
+        if ws.col_count < len(EXPORT_HEADER) + 2:   # +1 = column AD (Detail EN), +2 = column AE (AMOS_Unit)
+            ws.add_cols(len(EXPORT_HEADER) + 2 - ws.col_count)
         if ws.row_count < len(rows) + 1:
             ws.add_rows(len(rows) + 1 - ws.row_count)
     except Exception:
@@ -1297,6 +1309,11 @@ def export_to_external_sheet(gs_client, tickets, insert_time_str):
         _with_quota_retry(lambda: ws.update("AD1:AD2", [["Detail (EN)"], [DETAIL_EN_FORMULA]], value_input_option="USER_ENTERED"))
     except Exception:
         log.exception("export_to_external_sheet: could not write the Detail (EN) formula in AD2 - column AD left blank this round")
+    # Column AE (AMOS_Unit): plain text, one line per ticket, same row order as A:AC
+    try:
+        _with_quota_retry(lambda: ws.update("AE1", [[UNIT_HEADER]] + [[_unit_col(t)] for t in tickets], value_input_option="RAW"))
+    except Exception:
+        log.exception("export_to_external_sheet: could not write AMOS_Unit in column AE - left blank this round")
     log.info("Exported %d rows to external Pending Ticket mirror sheet", len(rows))
 
 
@@ -1345,9 +1362,10 @@ def _fetch_full_ticket_entries(gs_client):
     try:
         import amos_diagnosis
         amos_map = amos_diagnosis.analysis_map(gs_client)
+        unit_map = amos_diagnosis.unit_map(gs_client)
     except Exception:
         log.exception("AMOS Analysis unavailable - column left with P'Kasem comments only this round")
-        amos_map = {}
+        amos_map, unit_map = {}, {}
     try:
         kasem_map = load_kasem_comments(gs_client)
     except Exception:
@@ -1381,6 +1399,7 @@ def _fetch_full_ticket_entries(gs_client):
         # "Comment By P'Kasem": only NSA3/NSA4 tickets carry it on the Pending Ticket page
         entry["kasem_comment"] = (kasem_map.get(ticket_id) or {}).get("comment", "") if str(r.get("SEVERITY", "")).strip().upper() in ("NSA3", "NSA4") else ""
         entry["amos_analysis"] = amos_map.get(ticket_id.upper(), "")
+        entry["amos_unit"] = unit_map.get(ticket_id.upper()) or {}     # "🔧 อุปกรณ์ (AMOS)" column / GGS AMOS_Unit
         entry["plan_closed_overdue"] = False
         if entry["plan_closed_date"]:
             try:
@@ -1474,17 +1493,17 @@ def build_pending_ticket_xlsx(matched_entries, kasem=None):
     wb = Workbook()
     ws = wb.active
     ws.title = "Pending Ticket"
-    ws.append(EXPORT_HEADER)
+    ws.append(EXPORT_HEADER + [UNIT_HEADER])
     header_fill = PatternFill(start_color="1F6FEB", end_color="1F6FEB", fill_type="solid")
     header_font = Font(color="FFFFFF", bold=True)
     for cell in ws[1]:
         cell.fill = header_fill
         cell.font = header_font
 
-    rows = [_ticket_to_export_row(t, "", kasem) for t in matched_entries]
+    rows = [_ticket_to_export_row(t, "", kasem) + [_unit_col(t)] for t in matched_entries]
     for row in rows:
         ws.append(row)
-    for i, header in enumerate(EXPORT_HEADER, start=1):
+    for i, header in enumerate(EXPORT_HEADER + [UNIT_HEADER], start=1):
         col_letter = get_column_letter(i)
         max_len = max([len(str(header))] + [len(str(row[i - 1])) for row in rows] or [10])
         ws.column_dimensions[col_letter].width = min(max_len + 2, 45)

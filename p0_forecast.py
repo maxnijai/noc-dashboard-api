@@ -349,8 +349,9 @@ def build_forecast(gs_client, days=FORECAST_DAYS):
     try:
         import amos_diagnosis
         amos_map = amos_diagnosis.analysis_map(gs_client)
+        unit_map = amos_diagnosis.unit_map(gs_client)
     except Exception:
-        amos_map = {}
+        amos_map, unit_map = {}, {}
     # Mateline status per ticket (GGS Daily) - same lookup/rules as the P0 tab's "Mateline Status" column.
     # wait = Wait Action AND Back Date (merged on request), nf = not found in GGS Daily / lookup unavailable.
     try:
@@ -383,6 +384,7 @@ def build_forecast(gs_client, days=FORECAST_DAYS):
                    else ((pt._nf_state(r.get("CREATIONDATE"), now_dt) if ml_lookup else None) or "nf")),   # not in MatelineX -> 🆕/⏳ by CREATIONDATE
             "kasem": (kasem.get(tid) or {}).get("comment", ""), "kasem_at": (kasem.get(tid) or {}).get("updated_at", ""),
             "amos": amos_map.get(tid.upper(), ""),
+            "unit": unit_map.get(tid.upper()) or {},
         })
     tickets.sort(key=lambda t: (t["k"], t["prov"], t["id"]))
     provs = {}
