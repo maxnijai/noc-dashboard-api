@@ -262,6 +262,18 @@ def sdi_summary(text, node="", site="", alt_text=""):
             rets.append({"aug": m.group(1), "anu": m.group(2), "st": (r.get("ST") or "").strip(), "type": r.get("TYPE", ""),
                          "pn": r.get("PRODUCTNR", ""), "sn": r.get("UNIQUEID", ""),
                          "fru": fp.group(1) if fp else "", "port": (fp.group(2) or "") if fp else ""})
+    if not rets:
+        # older RBS (CPP): one ARETU per sector in the unit list, e.g.
+        #   ARETU ; 0;  N/A N/A N/A ;ARETU000 ;* ; ;00000000 ; ; ;ExternalAntenna=1-1-2,AuxPlugInUnit=2 (Z??_1)
+        seen = set()
+        for ln in t.splitlines():
+            c = [x.strip() for x in ln.split(";")]
+            if len(c) >= 10 and c[0] == "ARETU":
+                m = re.search(r"ExternalAntenna=(\d+)-(\d+)-(\d+),AuxPlugInUnit=(\w+)", c[-1])
+                if m and m.group(0) not in seen:
+                    seen.add(m.group(0))
+                    rets.append({"aug": "", "anu": "", "sector": m.group(1), "ant": "%s-%s-%s" % m.groups()[:3], "st": c[1], "type": "ARETU",
+                                 "pn": c[3] if c[3] not in ("ARETU000",) else "", "sn": c[5], "fru": "AuxPlugInUnit=" + m.group(4), "port": ""})
     out["rets"] = rets[:24]
     # Indoor: Radio Dots behind each IRU (IRUFRU ; ... ; ID ; RDFRU ; RDTYPE ; ... ; ST ; FAULT ; OPER ; ...)
     dots = []

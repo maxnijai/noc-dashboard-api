@@ -127,7 +127,12 @@ def parse_alarms(text):
     for ln in str(text or "").split("\n"):
         m = LINE_RE.match(ln)
         if m:
-            out.append({"t": m.group(1), "s": m.group(2), "p": m.group(3).strip(), "x": m.group(4).strip()})
+            p, x = m.group(3).strip(), m.group(4)
+            # a problem name longer than the 36-char column runs into the MO text: "...CommunicationLostWithR" + "et SectorAntenna=1-1"
+            if not m.group(3).endswith(" ") and re.match(r"^[A-Za-z_]+ ", x):
+                tail, x = x.split(" ", 1)
+                p += tail
+            out.append({"t": m.group(1), "s": m.group(2), "p": p, "x": x.strip()})
     return out
 
 
@@ -1069,6 +1074,11 @@ def unit_of(d):
     {} when the cause is not in a radio or baseband (power, battery, door, sync, X2 ...)."""
     if not d or d.get("prim") not in RADIO_CATS:
         return {}
+    rets = (d.get("sdi") or {}).get("rets") or []
+    if d.get("prim") == "ret" and any(r.get("sector") for r in rets):      # older RBS: one ARETU per sector
+        secs = sorted({m.group(1) for a in d.get("evidence") or [] for m in [re.search(r"(?:SectorAntenna|ExternalAntenna)=(\d+)-", a.get("x", ""))] if m})
+        return {"name": "ARETU Sector " + (", ".join(secs) or "?"), "model": "", "port": "", "link": "", "sn": "", "pn": "",
+                "low": (d.get("pct") or 0) < 50, "mism": False}
     dots = (d.get("sdi") or {}).get("dots") or []
     if dots and any(a.get("p", "").startswith("Indoor RAP") for a in (d.get("evidence") or []) + (d.get("port_alarms") or [])):
         down = [x for x in dots if x.get("st") == "0"]
