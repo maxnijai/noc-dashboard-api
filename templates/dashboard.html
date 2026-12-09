@@ -20913,8 +20913,11 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var isBB = /^(BB|Baseband|DU[SL])/i.test(fu) || /^\d+$/.test(fu);
     var unitOf = function (n) { return (d.units_sdi || []).filter(function (x) { return x.fru === n; })[0] || (isBB ? (d.units_sdi || []).filter(function (x) { return x.fru === 'BB'; })[0] : null); };
     var u = fu ? unitOf(fu) : null;
-    var alarmOf = function (re) { for (var i = 0; i < ev.length; i++) if (!/^Service /.test(ev[i].p) && re.test(ev[i].p)) return ev[i].p; return ''; };
-    var mainAl = alarmOf(/./);
+    // the alarm shown on the red point: one on the faulty unit first, never X2 / XnC to a neighbour site or a cell alarm
+    var nbr = /^(External Link|XnC|X2|Xn |Inter Node)/i;
+    var real = ev.filter(function (a) { return !/^Service /.test(a.p) && !nbr.test(a.p); });
+    var onFu = fu ? real.filter(function (a) { return (a.x || '').indexOf('=' + (isBB ? '1' : fu)) >= 0 && (!isBB || /FieldReplaceableUnit=1\b/.test(a.x || '')); }) : [];
+    var mainAl = (onFu[0] || real[0] || {}).p || '';
     var nok = sdi.nok || [];
     // which part of the chain is red
     var seg = /^(pwr|bat)$/.test(cause) ? 'power' : cause === 'ret' ? 'rcu' : cause === 'vswr' ? 'cable' : /^(cpri|ber)$/.test(cause) ? 'fiber'
@@ -20988,7 +20991,8 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
   }
   function amCard(d, c, pct, col, src, cells) {
     var al = [], ev = d.evidence || [];
-    ev.forEach(function (a) { if (!/^Service /.test(a.p) && al.indexOf(a.p) < 0) al.push(a.p); });
+    ev.forEach(function (a) { if (!/^Service /.test(a.p) && !/^(External Link|XnC|X2|Xn |Inter Node)/i.test(a.p) && al.indexOf(a.p) < 0) al.push(a.p); });
+    if (!al.length) ev.forEach(function (a) { if (!/^Service /.test(a.p) && al.indexOf(a.p) < 0) al.push(a.p); });
     var u = (d.units_sdi || [])[0], fu = d.fault_unit || '', fp = d.fault_port || '', ports = d.fault_ports || [];
     var mism = (d.data_warn || []).filter(function (w) { return /Node อื่น|IP ไม่ตรง|ไซต์/.test(w); });
     var h = '<div class="a4" id="a4-card">';
