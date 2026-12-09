@@ -117,7 +117,7 @@ def lga_summary(text, node="", site="", alt_text="", max_groups=12):
     # a new raise of the same alarm does not make Claude read the ticket again
     sig = sorted("%s|%s" % (x["p"], "1" if x["up"] <= 1 else "2" if x["up"] <= 4 else "5") for x in groups if x["mo"] not in ("[cells]", "[X2]"))
     return {"ok": True, "warn": "", "n": len(ev), "groups": groups[:max_groups], "more": max(0, len(groups) - max_groups),
-            "first": first, "sig": ";".join(sig) or "x2only", "span": "%s → %s" % (ev[0][0][5:16], ev[-1][0][5:16])}
+            "first": first, "sig": ";".join(sig) or "x2only", "sig2": ";".join(sorted({x.split("|")[0] for x in sig})) or "x2only", "span": "%s → %s" % (ev[0][0][5:16], ev[-1][0][5:16])}
 
 
 # ---------------------------------------------------------------------------

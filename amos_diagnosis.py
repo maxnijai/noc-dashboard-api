@@ -362,7 +362,10 @@ def diagnose(row):
     # fingerprint = what decides the cause: alarms other than X2/Xn (no times, no neighbour ids) + the cells hit.
     # A new X2 alarm or a re-run of AMOS with the same faults does not make Claude read the ticket again.
     sig = sorted({a["p"] + "|" + re.sub(r"\s*AI:.*$", "", a["x"])[:90] for a in al if cat_of(a) != "x2" and not a["p"].startswith("Service ")})
-    alarms_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells) + "|lga:" + str(lga.get("sig")) + "|sdi:" + str(sdi.get("sig"))
+    base_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells)
+    # lga only by which root-cause alarms happened, not how often: a flapping alarm counting up does not re-read the ticket
+    alarms_key = base_key + "|lga:" + str(lga.get("sig2", lga.get("sig"))) + "|sdi:" + str(sdi.get("sig"))
+    old_key = base_key + "|lga:" + str(lga.get("sig")) + "|sdi:" + str(sdi.get("sig"))     # 08/12 formula, to reuse paid results
     warn = [x for x in (("lga: " + lga["warn"]) if lga.get("warn") else "", ("sdi: " + sdi["warn"]) if sdi.get("warn") else "") if x]
     if sdi.get("coli"):
         warn.append("sdi: บัญชี AMOS ไม่มีสิทธิ์ COLI ค่าแสง SFP / VSWR สด เป็น NA")
@@ -384,6 +387,8 @@ def diagnose(row):
         "fault_ports": (sdi.get("ports") or {}).get(_fault(al, sdi)[0], []) if prim in RADIO_CATS else [],
         "fault_unit": _fault(al, sdi)[0] if prim in RADIO_CATS else "", "fault_port": _fault(al, sdi)[1] if prim in RADIO_CATS else "",
         "n_alarms": len(al), "hash": hashlib.sha1(alarms_key.encode("utf-8")).hexdigest()[:12],
+        "hash_old": hashlib.sha1(old_key.encode("utf-8")).hexdigest()[:12],
+        "root": any(cat_of(a) not in (None, "x2") for a in al),
         "source": "rules",
     }
 
@@ -418,8 +423,8 @@ def load(gs_client, use_cache=True):
     ai = _ai_rows(gs_client)
     out = {}
     for inc, d in data.items():
-        a = ai.get(inc)
-        out[inc] = _merge(d, a) if a and a.get("hash") == d["hash"] else d
+        a = _ai_for(d, ai)
+        out[inc] = _merge(d, a) if a else d
     return out
 
 
@@ -505,7 +510,7 @@ def _ai_rows(gs_client):
     with _ai_lock:
         if _ai["rows"] is not None and time.time() - _ai["ts"] < CACHE_TTL:
             return _ai["rows"]
-        rows = {}
+        rows, by_hash = {}, {}
         try:
             for r in _ai_ws(gs_client).get_all_values()[1:]:
                 if len(r) >= 3 and r[0] and r[2]:
@@ -513,14 +518,37 @@ def _ai_rows(gs_client):
                         j = json.loads(r[2])
                         j["hash"], j["at"] = r[1], r[3] if len(r) > 3 else ""
                         rows[r[0].upper()] = j
+                        by_hash[r[1]] = j
                     except ValueError:
                         pass
         except Exception:
             log.exception("AMOS AI cache read failed")
             if _ai["rows"] is not None:
                 return _ai["rows"]
-        _ai["rows"], _ai["ts"] = rows, time.time()
+        _ai["rows"], _ai["by_hash"], _ai["ts"] = rows, by_hash, time.time()
         return rows
+
+
+def _ai_for(d, rows=None):
+    """Claude's answer for this ticket's current alarms: its own, or one already paid for with the same alarm set
+    (same node + cells, another ticket or an earlier time). None when Claude has not read this alarm set."""
+    rows = _ai["rows"] if rows is None else rows
+    a = (rows or {}).get(str(d.get("inc", "")).upper())
+    if a and a.get("hash") == d["hash"]:
+        return a
+    bh = _ai.get("by_hash") or {}
+    return bh.get(d["hash"]) or bh.get(d.get("hash_old"))
+
+
+def _remember(inc_hash_res, at):
+    """Keep new answers in memory at once (progress + popup) without re-reading the sheet."""
+    with _ai_lock:
+        rows, bh = dict(_ai["rows"] or {}), dict(_ai.get("by_hash") or {})
+        for inc, h, res in inc_hash_res:
+            j = dict(res, hash=h, at=at)
+            rows[inc.upper()] = j
+            bh[h] = j
+        _ai["rows"], _ai["by_hash"] = rows, bh
 
 
 def _merge(rule, ai):
@@ -628,6 +656,10 @@ def _call_claude(payload):
     if not isinstance(j, dict):
         raise AIError("Claude ไม่ได้ตอบเป็น JSON (stop_reason=%s, blocks=%s, text=%r)" % (
             res.get("stop_reason"), [b.get("type") for b in res.get("content", [])], text[:200]), usd)
+    # tokens [input, output, cache write, cache read]: kept in the answer so the AMOS_Diagnosis tab shows whether the
+    # prompt cache is used (it only starts when the fixed instructions reach the model's minimum length)
+    j["_u"] = [u.get("input_tokens", 0), u.get("output_tokens", 0), u.get("cache_creation_input_tokens") or 0, u.get("cache_read_input_tokens") or 0]
+    log.info("AMOS AI tokens in=%s out=%s cache_write=%s cache_read=%s usd=%.5f", *j["_u"], usd)
     return j, usd
 
 
@@ -643,7 +675,7 @@ def start_background(gs_client):
         return {"started": False, "reason": "กำลังอ่านอยู่แล้ว"}
     def go():
         try:
-            log.info("AMOS AI batch (manual): %s", run_ai_batch(gs_client))
+            log.info("AMOS AI batch (manual): %s", run_ai_batch(gs_client, manual=True))
         except Exception:
             log.exception("AMOS AI manual batch failed")
         finally:
@@ -653,7 +685,7 @@ def start_background(gs_client):
     return {"started": True}
 
 
-def run_ai_batch(gs_client, max_items=150):
+def run_ai_batch(gs_client, max_items=150, manual=False):
     """Background job: send new/changed tickets to Claude until the daily budget is used. Safe to call often."""
     if not ai_enabled():
         return {"enabled": False}
@@ -670,8 +702,19 @@ def run_ai_batch(gs_client, max_items=150):
         raise
     with _lock:
         rules = dict(_cache["data"] or {})
+    if not manual and _night():
+        return {"enabled": True, "skipped": "night", "sent": 0}
     done = _ai_rows(gs_client)
-    todo = [d for inc, d in rules.items() if not (done.get(inc) and done[inc].get("hash") == d["hash"])]
+    todo, alias = [], []
+    for inc, d in rules.items():
+        a = _ai_for(d, done)
+        if a:
+            if a.get("hash") != d["hash"]:
+                alias.append((d, a))      # answer paid for under the old fingerprint / another ticket: file it, no new call
+            continue
+        if d.get("root", True):           # tickets with only X2 / Service alarms stay on the rules (Claude adds nothing)
+            todo.append(d)
+    _write_alias(gs_client, alias)
     todo.sort(key=lambda d: (0 if str(d["sev"]).startswith("SA") else 1, not d["unav"]))
     # one Claude call per node + alarm set: other tickets on the same node get the same answer
     by_node = {}
@@ -692,24 +735,65 @@ def run_ai_batch(gs_client, max_items=150):
         _ai["running"] = False
 
 
+AI_NIGHT = (22, 7)       # Bangkok hours with no automatic rounds (a card opened at night is still read on demand)
+
+
+def _night():
+    h = bangkok_now().hour
+    return h >= AI_NIGHT[0] or h < AI_NIGHT[1]
+
+
+def _write_alias(gs_client, alias):
+    """Re-file answers already paid for under the ticket's current fingerprint (usd 0) so later rounds find them."""
+    if not alias:
+        return
+    at = bangkok_now().strftime("%Y-%m-%d %H:%M")
+    out = [[d["inc"], d["hash"], json.dumps({k: v for k, v in a.items() if k not in ("hash", "at")}, ensure_ascii=False), at, 0] for d, a in alias]
+    try:
+        with _ws_lock:
+            _ai_ws(gs_client).append_rows(out, value_input_option="RAW")
+    except Exception:
+        log.exception("AMOS AI alias write failed")
+    _remember([(d["inc"], d["hash"], {k: v for k, v in a.items() if k not in ("hash", "at")}) for d, a in alias], at)
+
+
+_busy_hash = set()        # alarm sets Claude is reading right now (round or popup): never pay twice for one
+_busy_lock = threading.Lock()
+
+
+def _claim(h):
+    with _busy_lock:
+        if h in _busy_hash or (_ai.get("by_hash") or {}).get(h):
+            return False
+        _busy_hash.add(h)
+        return True
+
+
+def _release(h):
+    with _busy_lock:
+        _busy_hash.discard(h)
+
+
 AI_WORKERS = int(os.environ.get("AMOS_AI_WORKERS", "4") or 4)   # Claude calls in parallel (one call takes ~5-30 s)
 
 
 def _one(gs_client, d):
     """Claude reads one node once; the result is written for every ticket on that node with the same alarms."""
     group = d.get("_same") or [d]
-    res, usd = _call_claude(_payload(gs_client, d))
+    if not _claim(d["hash"]):
+        return False
+    try:
+        res, usd = _call_claude(_payload(gs_client, d))
+    finally:
+        _release(d["hash"])
     _ai["usd"] += usd
     _ai["calls"] += 1
     at = bangkok_now().strftime("%Y-%m-%d %H:%M")
     with _ws_lock:
         _ai_ws(gs_client).append_rows([[x["inc"], x["hash"], json.dumps(res, ensure_ascii=False), at, round(usd / len(group), 6)] for x in group],
                                       value_input_option="RAW")
-    with _ai_lock:      # visible at once (progress + popup), without re-reading the sheet
-        rows = dict(_ai["rows"] or {})
-        for x in group:
-            rows[x["inc"].upper()] = dict(res, hash=x["hash"], at=at)
-        _ai["rows"] = rows
+    _remember([(x["inc"], x["hash"], res) for x in group], at)
+    return True
 
 
 _ws_lock = threading.Lock()
@@ -725,7 +809,8 @@ def _batch_loop(gs_client, todo, max_items, ws):
         if state["stop"] or _ai["usd"] >= _budget():
             return
         try:
-            _one(gs_client, d)
+            if not _one(gs_client, d):
+                return
             with st_lock:
                 state["sent"] += 1
                 state["fails"] = 0
@@ -774,7 +859,7 @@ def ai_status():
         data = _cache["data"] or {}
     rows = _ai["rows"] or {}
     st["total"] = len(data)
-    st["done"] = sum(1 for inc, d in data.items() if (rows.get(inc) or {}).get("hash") == d["hash"])
+    st["done"] = sum(1 for inc, d in data.items() if _ai_for(d, rows) or not d.get("root", True))
     if _ai.get("next_at"):
         from datetime import timedelta
         st["next_run"] = (bangkok_now() + timedelta(seconds=max(0, _ai["next_at"] - time.time()))).strftime("%H:%M")
@@ -824,11 +909,12 @@ def analyze_one(gs_client, inc):
     if _ai["usd"] >= _budget():
         out["ai_note"] = "ใช้ AI ครบเพดานวันนี้แล้ว ($%.2f)" % _budget()
         return out
-    with _one_lock:
-        if inc in _inflight:
-            out["ai_note"] = "Claude กำลังวิเคราะห์ใบนี้อยู่"
-            return out
-        _inflight.add(inc)
+    if not d.get("root", True):
+        out["ai_note"] = "มีแค่ alarm X2 / Service · ใช้ผลจากกฎ ไม่ส่ง Claude"
+        return out
+    if not _claim(d["hash"]):
+        out["ai_note"] = "Claude กำลังวิเคราะห์ alarm ชุดนี้อยู่"
+        return out
     try:
         payload = _payload(gs_client, d)
         try:
@@ -848,15 +934,11 @@ def analyze_one(gs_client, inc):
             _ai_ws(gs_client).append_row([inc, d["hash"], json.dumps(res, ensure_ascii=False), at, round(usd, 6)], value_input_option="RAW")
         except Exception:
             log.exception("AMOS AI cache write failed for %s", inc)
-        with _ai_lock:
-            rows = dict(_ai["rows"] or {})
-            rows[inc] = dict(res, hash=d["hash"], at=at)
-            _ai["rows"] = rows
+        _remember([(inc, d["hash"], res)], at)
         out = ticket(gs_client, inc)
         return out
     finally:
-        with _one_lock:
-            _inflight.discard(inc)
+        _release(d["hash"])
 
 
 def _unit_txt(u):
