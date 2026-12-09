@@ -20648,6 +20648,31 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .a4-row.bad .a4-wire{background:repeating-linear-gradient(90deg,#dc2626 0 12px,transparent 12px 20px)}
 .a4-row.bad .a4-st{color:#dc2626;font-size:15px}.a4-row.bad .a4-ant{opacity:.35}
 .a4-cut{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#dc2626;color:#fff;font-weight:900;font-size:13px;border-radius:999px;padding:2px 10px;white-space:nowrap;letter-spacing:.06em}
+.a5-ok{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;background:var(--green-bg);font-size:13.5px}
+.a5-ok b{color:var(--green)}.a5-ok span{white-space:nowrap}.a5-ok span+span::before{content:"·";margin-right:6px;color:var(--text3)}
+.a5-ln{width:3px;height:12px;background:var(--green);margin-left:26px;border-radius:2px}.a5-ln.bad{background:repeating-linear-gradient(#dc2626 0 4px,transparent 4px 7px)}
+.a5-red{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 11px;border-radius:10px;background:var(--red-bg);outline:2px solid #dc2626}
+.a5-red .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#dc2626;color:#fff;font-weight:900}
+.a5-red .nm{font-weight:800;font-size:15px;min-width:0}.a5-red small{display:block;font-weight:500;font-size:12.5px;color:var(--text2)}.a5-red .st{color:#dc2626;font-weight:800}
+.a5-zoom{margin:6px 0 0 26px;padding-left:14px;border-left:3px dashed #dc2626;display:grid;gap:8px}
+.a5-dev{border-radius:12px;background:linear-gradient(#eef2f6,#dbe3ec);border:2px solid #c3ced9;padding:10px 12px;display:grid;gap:8px;color:#17212e}
+.a5-dev.bad{border-color:#dc2626;box-shadow:0 0 0 3px rgba(220,38,38,.2)}.a5-dev.bad .top b{color:#dc2626}
+.a5-dev .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.a5-dev .top b{font-size:16px}
+.a5-led{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700}.a5-led::before{content:"";width:10px;height:10px;border-radius:50%;background:#16a34a}
+.a5-led.r::before{background:#dc2626}
+.a5-sn{font-size:11.5px;color:var(--text2);font-variant-numeric:tabular-nums}.a5-dev .a5-sn{color:#475569}
+.a5-prt{display:grid;gap:6px}.a5-pt{display:grid;justify-items:center;gap:3px;font-size:11px}
+.a5-pt .h{width:30px;height:30px;border-radius:50%;background:#475569;border:3px solid #16a34a;box-shadow:inset 0 0 0 7px #cbd5e1}
+.a5-pt b{font-size:13px}.a5-pt .s{color:#15803d;font-weight:700}
+.a5-pt.bad .h{border-color:#dc2626;box-shadow:inset 0 0 0 7px #cbd5e1,0 0 0 3px rgba(220,38,38,.3)}.a5-pt.bad .s{color:#dc2626;font-weight:800}
+.a5-pt.aisg .h{border-color:#d97706}.a5-pt.aisg .s{color:#b45309}
+.a5-rip{display:flex;flex-wrap:wrap;gap:4px}.a5-rip div{min-width:34px;border:2px solid #16a34a;border-radius:5px;text-align:center;font-size:11px;font-weight:800;padding:3px 4px;background:#fff}
+.a5-rip div.bad{border-color:#dc2626;color:#dc2626}.a5-rip div.na{border-color:#cbd5e1;color:#64748b;font-weight:500}
+.a5-cab{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}.a5-cab::before{content:"";flex:0 0 36px;height:4px;border-radius:2px;background:#16a34a}
+.a5-rcu{display:grid;gap:5px}.a5-rcu div{border:2px solid #16a34a;border-radius:8px;text-align:center;padding:5px 2px;font-size:11px;background:var(--bg2)}
+.a5-rcu div b{display:block;font-size:13px}.a5-rcu div.bad{border-color:#dc2626;background:var(--red-bg);color:#dc2626;font-weight:800}
+.a5-warn{display:flex;gap:8px;align-items:center;margin-top:8px;padding:7px 11px;border-radius:10px;background:var(--amber-bg);font-size:13px}.a5-warn b{color:var(--amber)}
+.a5-aff{padding:4px 10px;font-size:13px;color:var(--text2)}
 .a4-okl{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .a4-okl div{flex:1 1 150px;background:var(--green-bg);border-radius:10px;padding:8px 10px;font-size:14px;text-align:center}.a4-okl b{color:var(--green)}
 .a4-steps{background:var(--green-bg);border-radius:12px;padding:12px 14px}
@@ -20882,6 +20907,85 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var where = d.where || ('ไซต์ ' + (d.site || '-')), whereSub = d.where_sub || (d.det[d.prim] || [])[0] || '';
     return amCard(d, c, pct, col, src, cells);
   }
+  // ---------- Equipment diagram (A + C compact): Normal row -> red point -> device panel -> what it affects ----------
+  function amDiagram(d, c, fu, fp, ports, cells) {
+    var cause = d.prim || '', sdi = d.sdi || {}, tot = sdi.total || {}, ev = d.evidence || [];
+    var isBB = /^(BB|Baseband|DU[SL])/i.test(fu) || /^\d+$/.test(fu);
+    var unitOf = function (n) { return (d.units_sdi || []).filter(function (x) { return x.fru === n; })[0] || (isBB ? (d.units_sdi || []).filter(function (x) { return x.fru === 'BB'; })[0] : null); };
+    var u = fu ? unitOf(fu) : null;
+    var alarmOf = function (re) { for (var i = 0; i < ev.length; i++) if (!/^Service /.test(ev[i].p) && re.test(ev[i].p)) return ev[i].p; return ''; };
+    var mainAl = alarmOf(/./);
+    var nok = sdi.nok || [];
+    // which part of the chain is red
+    var seg = /^(pwr|bat)$/.test(cause) ? 'power' : cause === 'ret' ? 'rcu' : cause === 'vswr' ? 'cable' : /^(cpri|ber)$/.test(cause) ? 'fiber'
+      : /^(hw|rx)$/.test(cause) ? (isBB ? 'bb' : fu ? 'rru' : 'other') : 'other';
+    // RET: which RCU (AntennaUnitGroup / AntennaNearUnit) the alarms name, and the RCUs on the same group from sdi
+    var retBad = {}, retAug = '';
+    ev.forEach(function (a) { var m = /AntennaUnitGroup=(\d+),AntennaNearUnit=(\d+)/.exec(a.x || ''); if (m) { retBad[m[2]] = 1; retAug = retAug || m[1]; } });
+    var rets = (sdi.rets || []).filter(function (r) { return r.aug === retAug; });
+    // Normal row: only what the data shows working
+    var ok = [];
+    if (seg !== 'power') ok.push('ไฟ');
+    if (seg !== 'bb') ok.push('Baseband');
+    if (sdi.ok && tot.links && !tot.nok && seg !== 'fiber') ok.push('Fiber ' + ((tot.ok || 0) + (tot.okw || 0)) + '/' + tot.links);
+    if ((seg === 'cable' || seg === 'rcu') && fu) ok.push(fu + ' ตัวเครื่อง');
+    else if (seg === 'bb' || seg === 'power') ok.push('RRU ทุกตัว');
+    if (seg === 'rcu' && rets.length && rets.some(function (r) { return !retBad[r.anu]; })) ok.push('สาย AISG หลัก');
+    var red = { power: ['ไฟเข้า (AC → Rectifier → แบต)', mainAl, 'เสีย'], bb: [fu === 'BB' ? 'Baseband' : fu, mainAl, 'เสีย'],
+      rru: [fu, mainAl, 'เสีย'], cable: ['สาย Jumper' + (fp ? ' พอร์ต ' + fp : ''), mainAl || 'VSWR', 'เสีย'],
+      fiber: ['Fiber (CPRI)' + (nok[0] ? ' RiLink ' + nok[0].ril + ' → ' + nok[0].rru : ''), nok[0] ? nok[0].issue : mainAl, 'เสีย'],
+      rcu: ['RCU ตัวที่ ' + Object.keys(retBad).sort().join(', '), mainAl, 'ไม่ตอบ'], other: [d.title || c[1], mainAl, 'เสีย'] }[seg];
+    var where = { power: 'ไฟ DC ในตู้', bb: 'Baseband (ในตู้)', rru: fu + ' (ตัว Radio)', cable: 'สาย Jumper · ' + fu + (fp ? ' พอร์ต ' + fp : ''),
+      fiber: red[0], rcu: red[0] + (fu ? ' · ต่อจาก ' + fu + (fp ? ' พอร์ต ' + fp : '') : ''), other: d.where || c[1] }[seg];
+    var h = '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(where) + '</span></div>';
+    if (ok.length) h += '<div class="a5-ok">✅ ' + ok.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + ' <b>Normal</b></div><div class="a5-ln bad"></div>';
+    h += '<div class="a5-red"><span class="ic">✕</span><span class="nm">' + esc(red[0]) + (red[1] ? '<small>' + esc(red[1]) + '</small>' : '') + '</span><span class="st">' + red[2] + '</span></div>';
+    // device panel (C) for radio / baseband / RET / cable / fiber with a known unit
+    var panel = '';
+    var dev = function (name, bad, led, ledBad, inner) {
+      return '<div class="a5-dev' + (bad ? ' bad' : '') + '"><div class="top"><b>' + esc(name) + '</b>' + (u && u.model ? '<span class="a4-mtag">' + esc(u.model) + '</span>' : '') +
+        '<span class="a5-led' + (ledBad ? ' r' : '') + '">' + esc(led) + '</span></div>' +
+        (u ? '<div class="a5-sn">' + esc([u.pn ? 'PN ' + u.pn : '', u.sn ? 'SN ' + u.sn : ''].filter(Boolean).join(' · ')) + '</div>' : '') + (inner || '') + '</div>';
+    };
+    var rfb = {}; (sdi.rf_bad || []).forEach(function (r) { if (r.fru === fu) rfb[r.port] = r; });
+    var fset = {}, mr = /^\s*([A-H])\s*-\s*([A-H])\s*$/.exec(fp);
+    if (mr) { for (var cc = mr[1].charCodeAt(0); cc <= mr[2].charCodeAt(0); cc++) fset[String.fromCharCode(cc)] = 1; }
+    else (fp.match(/[A-H]/g) || []).forEach(function (k) { fset[k] = 1; });
+    var plist = (ports || []).slice(); if (seg === 'rcu' && fp && plist.indexOf(fp) < 0) plist.push(fp);
+    var portRow = function () {
+      if (!plist.length) return '';
+      return '<div class="a5-prt" style="grid-template-columns:repeat(' + plist.length + ',minmax(0,1fr))">' + plist.map(function (p) {
+        var st = '', lab = 'Normal';
+        if (seg === 'rcu' && p === fp) { st = 'aisg'; lab = 'AISG'; }
+        else if (seg === 'cable' && fset[p]) { st = 'bad'; lab = '✕ CUT'; }
+        else if (rfb[p] && seg === 'rru') { st = 'bad'; lab = 'BP=' + rfb[p].bp; }
+        else if (seg === 'rru' && !Object.keys(rfb).length && fset[p]) { st = 'bad'; lab = '✕'; }
+        return '<div class="a5-pt ' + st + '"><span class="h"></span><b>' + esc(p) + '</b><span class="s">' + lab + '</span></div>';
+      }).join('') + '</div>';
+    };
+    if (seg === 'rru' && fu) panel = dev(fu, true, mainAl || 'Fault', true, portRow());
+    else if (seg === 'cable' && fu) panel = dev(fu, false, 'FAULT OFF', false, portRow());
+    else if (seg === 'bb') panel = dev('Baseband', true, mainAl || 'Fault', true, nok.length ? '<div class="a5-sn">RiPort (สาย CPRI ไป RRU)</div><div class="a5-rip">' + nok.slice(0, 8).map(function (l) { return '<div class="bad">' + esc(l.ril) + '</div>'; }).join('') + (tot.links > nok.length ? '<div class="na">+' + (tot.links - nok.length) + ' OK</div>' : '') + '</div>' : '');
+    else if (seg === 'rcu' && fu) {
+      panel = dev(fu, false, 'FAULT OFF', false, portRow());
+      if (rets.length) panel += '<div class="a5-cab">สาย AISG → RCU ' + rets.length + ' ตัว' + (rets[0].pn ? ' <span class="a4-mtag">' + esc(rets[0].pn) + '</span>' : '') + '</div><div class="a5-rcu" style="grid-template-columns:repeat(' + Math.min(rets.length, 6) + ',minmax(0,1fr))">' +
+        rets.map(function (r) { var b = retBad[r.anu] || r.st === '0'; return '<div class="' + (b ? 'bad' : '') + '"><b>' + esc(r.anu) + '</b>' + (b ? '✕' : 'OK') + '</div>'; }).join('') + '</div>';
+    } else if (seg === 'fiber' && nok[0]) {
+      var l = nok[0];
+      panel = '<div class="a5-dev bad"><div class="top"><b>RiLink ' + esc(l.ril) + '</b><span>BB → ' + esc(l.rru) + '</span></div><div class="a5-sn">' +
+        esc([l.len ? 'ยาว ' + l.len : '', l.rx_du && l.rx_du !== 'NA' ? 'RX ฝั่ง BB ' + l.rx_du + ' dBm' : '', l.rx_ru && l.rx_ru !== 'NA' ? 'RX ฝั่ง RRU ' + l.rx_ru + ' dBm' : '', l.dl_loss ? 'DL loss ' + l.dl_loss + ' dB' : ''].filter(Boolean).join(' · ')) + '</div></div>';
+    }
+    if (panel) h += '<div class="a5-zoom">' + panel + '</div>';
+    // abnormal but not the cause (orange)
+    if (seg !== 'fiber' && seg !== 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ไม่ใช่ต้นเหตุใบนี้ แต่ควรเช็คถ้าขึ้นไซต์</span></div>';
+    else if (seg === 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ควรเช็ดหัว Fiber</span></div>';
+    // what it affects
+    var aff = seg === 'rcu' ? '📐 Tilt เสาอากาศตั้งค่าไม่ได้' : '';
+    var cn = d.cells ? '📡 ' + d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') + (cells.length ? ' (' + cells.slice(0, 3).join(', ') + (cells.length > 3 ? ' …' : '') + ')' : '') : 'เซลล์ไม่ล่ม';
+    h += '<div class="a5-ln bad"></div><div class="a5-aff">' + esc([aff, cn].filter(Boolean).join(' · ')) + '</div>';
+    if (!sdi.ok) h += '<div class="a5-sn" style="margin-top:4px">ไม่มีข้อมูล sdi · ส่วนที่ Normal ดูจาก alarm อย่างเดียว</div>';
+    return h + '</div>';
+  }
   function amCard(d, c, pct, col, src, cells) {
     var al = [], ev = d.evidence || [];
     ev.forEach(function (a) { if (!/^Service /.test(a.p) && al.indexOf(a.p) < 0) al.push(a.p); });
@@ -20896,39 +21000,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       '<div class="a4-bx"><small>⏱ เริ่มตั้งแต่ (เวลาไทย)</small><b>' + esc(d.since || '-') + '</b><small>alt ' + esc(d.tz || 'UTC') + ' · ตรวจ ' + esc(d.checked || '') + '</small></div>' +
       '<div class="a4-bx imp"><small>⚠️ ผลกระทบ</small><b>' + esc(d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์') + '</b>' +
       cells.slice(0, 6).map(function (x) { return '<span class="a4-cell">' + esc(x) + '</span>'; }).join('') + (cells.length > 6 ? '<small>+' + (cells.length - 6) + ' เซลล์</small>' : '') + '</div></div>';
-    if (fu) {
-      // which ports the analysis names: "A", "A-D", "A,B", "A/C"
-      var fset = {}, mr = /^\s*([A-H])\s*-\s*([A-H])\s*$/.exec(fp);
-      if (mr) { for (var cc = mr[1].charCodeAt(0); cc <= mr[2].charCodeAt(0); cc++) fset[String.fromCharCode(cc)] = 1; }
-      else (fp.match(/[A-H]/g) || []).forEach(function (k) { fset[k] = 1; });
-      // the radio itself is faulty (HW / RX / CPRI) -> red unit; cable causes (VSWR / RET) -> unit Normal, port cut
-      var cause = d.prim || '', unitBad = /^(hw|rx|cpri|ber)$/.test(cause), cable = /^(vswr|ret)$/.test(cause);
-      var rfb = {}; ((d.sdi || {}).rf_bad || []).forEach(function (r) { if (r.fru === fu) rfb[r.port] = r; });
-      var hasRf = Object.keys(rfb).length > 0;
-      var portState = function (p) {      // '' Normal | 'cut' | 'bad'
-        if (cable) return fset[p] ? 'cut' : '';
-        if (hasRf) return rfb[p] ? 'bad' : '';
-        return unitBad ? '' : (fset[p] ? 'bad' : '');
-      };
-      var isBB = /^(BB|Baseband|DU[SL])/i.test(fu) || /^\d+$/.test(fu), word = isBB ? 'Baseband' : 'RRU';
-      if (isBB) { unitBad = true; cable = false; }
-      var where = cable ? fu + (fp ? ' พอร์ต ' + fp : '') : unitBad ? fu + (isBB ? '' : ' (ตัว Radio)') : fu + (fp ? ' พอร์ต ' + fp : '');
-      h += '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(where) + '</span></div><div class="a4-ch">' +
-        '<div class="a4-unit' + (unitBad ? ' bad' : '') + '"><div class="a4-un">' + esc(fu) + '</div>' + (u ? '<span class="a4-mtag">' + esc(u.model) + '</span><div class="a4-us">PN ' + esc(u.pn) + '<br>SN ' + esc(u.sn) + '</div>' : '') +
-        '<div class="a4-uok">' + (unitBad ? '✕ ' + word + ' เสีย' : '✓ ' + word + ' Normal') + '</div></div>';
-      if (ports.length && !isBB) h += '<div class="a4-rows">' + ports.map(function (p) {
-        var st = portState(p), r = rfb[p];
-        var lab = st === 'cut' ? '✕ เสีย' : st === 'bad' ? (r ? '✕ BP=' + r.bp : '✕ เสีย') : 'Normal';
-        return '<div class="a4-row' + (st ? ' bad' : '') + '"><div class="a4-port">' + esc(p) + '</div><div class="a4-wire">' + (st === 'cut' ? '<span class="a4-cut"><i>✕</i>CUT</span>' : '') + '</div><div class="a4-ant">📡</div><div class="a4-st">' + lab + '</div></div>';
-      }).join('') + '</div>';
-      else h += '<div></div>';
-      h += '</div>';
-      var fuRe = new RegExp('\\b' + fu.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b');
-      var nokR = ((d.sdi || {}).nok || []).map(function (l) { return l.rru; }).filter(Boolean);
-      var nl = (d.normal || []).filter(function (x) { return !/^\s*\d+\s*$/.test(x) && !nokR.some(function (r) { return new RegExp('\\b' + r + '\\b').test(x); }) && !(unitBad && (fuRe.test(x) || (isBB && /Baseband|\bBB\b/i.test(x)))); });     // never call the faulty radio Normal
-      if (nl.length) h += '<div class="a4-okl">' + nl.map(function (x) { return '<div>✅ ' + esc(x) + ' <b>Normal</b></div>'; }).join('') + '</div>';
-      h += '</div>';
-    } else if ((d.normal || []).length) h += '<div class="a4-okl">' + d.normal.map(function (x) { return '<div>✅ ' + esc(x) + ' <b>Normal</b></div>'; }).join('') + '</div>';
+    h += amDiagram(d, c, fu, fp, ports, cells);
     if ((d.steps || []).length) h += '<div class="a4-steps"><div class="a4-sec">🛠 ตรวจสอบตามรายการ</div><ol class="a4-nl">' + d.steps.map(function (x) {
       var t = Array.isArray(x) ? x : [x, '']; return '<li><div>' + esc(t[0]) + (t[1] ? '<small>' + esc(t[1]) + '</small>' : '') + '</div></li>'; }).join('') + '</ol></div>';
     var parts = (d.parts || []);
