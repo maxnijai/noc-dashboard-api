@@ -154,6 +154,8 @@ def cat_of(a):
         return "hw"
     if p.startswith("Linearization"):
         return "hw"
+    if p in ("Indoor RAP No Connection", "Indoor RAP Communication Problem"):
+        return "hw"          # Radio Dot / IRU side of an indoor system
     if p in ("SW Error", "Resource Configuration Failure", "Unit Restart") and re.search(r"FieldReplaceableUnit=(" + RADIO_RE + r")", t):
         return "hw"          # software fault inside a radio: same field work as a radio fault (log, reset, replace)
     if p == "HW Fault":
@@ -377,8 +379,12 @@ def diagnose(row):
     lga = AX.lga_summary(row.get("AMOS lga Output"), node, site.split(" ")[0], alt)
     sdi = AX.sdi_summary(row.get("AMOS sdi Output"), node, site.split(" ")[0], alt)
     cats = OrderedDict()
+    locked = set(sdi.get("locked") or [])
     for a in al:
         k = cat_of(a)
+        m = re.match(r"RiLink=(\w+)", a["x"])
+        if k == "cpri" and m and m.group(1) in locked:
+            continue          # Link Failure to a radio whose cells are locked: not a fault
         if k:
             cats.setdefault(k, []).append(a)
     ks = sorted(cats, key=lambda k: CAT[k][2])
@@ -418,9 +424,11 @@ def diagnose(row):
         "evidence": _evidence(prim, al, local) if prim else [{"t": _th_time(a["t"], local), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al[:8]],
         "tz": "Local" if local else "UTC", "since": _th_time(first_t, local) if first_t else "",
         "lga": {k: lga.get(k) for k in ("ok", "warn", "n", "groups", "more", "first", "span")},
-        "sdi": {k: sdi.get(k) for k in ("ok", "warn", "total", "nok", "rf_bad", "alarms", "coli", "errors", "rets")},
+        "sdi": {k: sdi.get(k) for k in ("ok", "warn", "total", "nok", "rf_bad", "alarms", "coli", "errors", "rets", "dots", "locked", "links")},
         "sdi_ai": AX.sdi_for_ai(sdi), "lga_ai": AX.lga_for_ai(lga),
         "units_sdi": _unit_info(al, sdi, _fault(al, sdi)[0]) if prim in RADIO_CATS else [],
+        # alarms on a link or an indoor port (the evidence list keeps only the root-cause ones)
+        "port_alarms": [{"p": a["p"], "x": a["x"][:120]} for a in al if re.match(r"(RiLink=|FieldReplaceableUnit=IRU-[\w-]+,RdiPort=)", a["x"])][:48],
         "units_all": [{k: u.get(k) for k in ("fru", "board", "pn", "sn", "fault")} for u in (sdi.get("units") or [])][:24],
         "ports_all": sdi.get("ports") or {}, "data_warn": warn, "noc": [], "normal": _normal_from_sdi(al, sdi) if prim in RADIO_CATS else [],
         "fault_ports": (sdi.get("ports") or {}).get(_fault(al, sdi)[0], []) if prim in RADIO_CATS else [],
@@ -1061,6 +1069,13 @@ def unit_of(d):
     {} when the cause is not in a radio or baseband (power, battery, door, sync, X2 ...)."""
     if not d or d.get("prim") not in RADIO_CATS:
         return {}
+    dots = (d.get("sdi") or {}).get("dots") or []
+    if dots and any(a.get("p", "").startswith("Indoor RAP") for a in (d.get("evidence") or []) + (d.get("port_alarms") or [])):
+        down = [x for x in dots if x.get("st") == "0"]
+        if down:      # indoor system: the field team goes to the Radio Dots, not to one radio
+            irus = sorted({x["iru"] for x in down})
+            return {"name": "Radio Dot ไม่ตอบ %d/%d" % (len(down), len(dots)), "model": down[0].get("type", ""), "port": "",
+                    "link": ", ".join(irus), "sn": "", "pn": "", "low": (d.get("pct") or 0) < 50, "mism": False}
     al = d.get("evidence") or []
     sdi = d.get("sdi") or {}
     units = {u.get("fru"): u for u in (d.get("units_all") or [])}

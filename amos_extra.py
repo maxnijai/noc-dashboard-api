@@ -189,7 +189,7 @@ def sdi_summary(text, node="", site="", alt_text=""):
     for ln in t.splitlines():
         im = ISSUE_RE.match(ln)
         if im and im.group(4) in ("OK", "OKW", "NOK", "NT") and re.search(r"\(", ln):
-            rru = re.search(r"(RRU-?\w+|AuxPiu=[\w-]+|RU-?\w+)", im.group(6))
+            rru = re.search(r"(IRU-[\w-]+|RD-[\w-]+|RRU-?\w+|AuxPiu=[\w-]+|\bRU-?\w+)", im.group(6))
             issue = re.split(r"\)\s+", ln.strip())[-1].strip() if ")" in ln else ""
             mi = re.search(r"[A-Z][a-z].*$", issue)       # drop board / radio names sdi prints before the issue text
             issue = mi.group(0) if mi else issue
@@ -207,7 +207,7 @@ def sdi_summary(text, node="", site="", alt_text=""):
         if l["res"] == "NOK":
             nok.append(l)
     out["nok"] = nok
-    out["links"] = links[:16]
+    out["links"] = [{k: l.get(k) for k in ("id", "ril", "res", "rru", "issue", "len", "rx_du", "rx_ru", "dl_loss", "ul_loss", "ber")} for l in links[:24]]
     # boards / radios with product number + serial (newer RadioNode table, older CPP table)
     units = []
     for r in _rows_after(t, ["FRU", "BOARD", "PRODUCTNUMBER"]):
@@ -263,10 +263,23 @@ def sdi_summary(text, node="", site="", alt_text=""):
                          "pn": r.get("PRODUCTNR", ""), "sn": r.get("UNIQUEID", ""),
                          "fru": fp.group(1) if fp else "", "port": (fp.group(2) or "") if fp else ""})
     out["rets"] = rets[:24]
+    # Indoor: Radio Dots behind each IRU (IRUFRU ; ... ; ID ; RDFRU ; RDTYPE ; ... ; ST ; FAULT ; OPER ; ...)
+    dots = []
+    for r in _rows_after(t, ["IRUFRU", "RDFRU"]):
+        if r.get("RDFRU"):
+            dots.append({"iru": r.get("IRUFRU", ""), "iru_type": r.get("IRUTYPE", ""), "port": (r.get("ID") or "").strip(), "rd": r.get("RDFRU", ""),
+                         "type": r.get("RDTYPE", ""), "st": (r.get("ST") or "").strip(), "fault": (r.get("FAULT") or "").strip()})
+    out["dots"] = dots[:64]
+    # links whose cells are locked (sdi "NT ... Locked MO"): their Link Failure alarms are not a fault
+    out["locked"] = sorted({l["ril"] for l in links if l["res"] == "NT" and "Locked" in l.get("issue", "")})
     er = re.search(r"Errors:\n(.*?)Please check", t, re.S)
     if er:
         out["errors"] = [x.strip(" -\t") for x in er.group(1).splitlines() if x.strip(" -\t")][:3]
     sig = sorted("%s:%s" % (l["ril"], l["rru"]) for l in nok) + sorted("%s/%s:%s" % (r["fru"], r["port"], r["bp"]) for r in rf_bad)
+    if out["locked"]:
+        sig.append("lk:" + "".join(out["locked"]))
+    if dots:
+        sig.append("rd:%d/%d" % (sum(1 for d in dots if d["st"] == "0"), len(dots)))
     out["sig"] = ",".join(sig) or "allok"
     return out
 
@@ -279,9 +292,17 @@ def sdi_for_ai(s):
             "nok_links": [{k: l.get(k) for k in ("ril", "rru", "issue", "len", "rx_du", "rx_ru", "dl_loss", "ul_loss")} for l in s.get("nok", [])],
             "rf_branches_not_ok": s.get("rf_bad", []),
             "radios": [{k: u.get(k) for k in ("fru", "board", "pn", "sn", "fault")} for u in s.get("units", []) if re.match(r"RRU|RU|AuxPiu|Radio", u.get("fru", "") + u.get("board", ""), re.I)][:10],
-            "alarms_tied_to_links": s.get("alarms", [])}
+            "alarms_tied_to_links": s.get("alarms", []),
+            "locked_links": s.get("locked") or [],
+            "radio_dots": ({"total": len(s["dots"]), "not_responding": [d["rd"] for d in s["dots"] if d["st"] == "0"],
+                            "locked": sum(1 for d in s["dots"] if d["st"] == "L"),
+                            "by_iru": {i: "%d/%d ตอบ" % (sum(1 for d in s["dots"] if d["iru"] == i and d["st"] == "1"),
+                                                          sum(1 for d in s["dots"] if d["iru"] == i))
+                                       for i in sorted({d["iru"] for d in s["dots"]})}} if s.get("dots") else None)}
     if s.get("coli"):
         keep["note"] = "บัญชี AMOS ไม่มีสิทธิ์ COLI: ค่าแสง SFP และ VSWR สด เป็น NA (ไม่ได้แปลว่าเสีย)"
+    if s.get("locked"):
+        keep["note_locked"] = "RiLink " + ", ".join(s["locked"]) + " ไปเซลล์ที่ถูก Lock: Link Failure ของ link นี้ไม่ใช่ต้นเหตุ"
     return keep
 
 
