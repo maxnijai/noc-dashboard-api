@@ -296,11 +296,30 @@ def _fault(al, sdi):
         m = re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=(" + RADIO_RE + r")(?:,RfPort=(\w))?", a["x"])
         if m:
             return m.group(1), m.group(2) or ""
+        if not re.search(r"Link|SFP|Ethernet|Clock|Sync|Time|SoCC|External|Door|Power|Battery|Fan|Temperature", a["p"], re.I) and _bb_unit(a["x"], sdi):
+            # HW alarm on the baseband itself (FieldReplaceableUnit=1 / BBxxxx); link alarms there are about the CPRI link
+            return "BB", ""
     for r in (sdi or {}).get("rf_bad") or []:
         return r.get("fru", ""), r.get("port", "")
     for l in (sdi or {}).get("nok") or []:
         return l.get("rru", ""), ""
     return "", ""
+
+
+BB_BOARD = re.compile(r"^(BB|Baseband|DU[SL]|RANP)", re.I)
+
+
+def _bb_unit(text, sdi):
+    """The sdi unit of the baseband an alarm text names (FieldReplaceableUnit=<digit> whose board is BBxxxx), or None."""
+    m = re.search(r"FieldReplaceableUnit=(\d+)\b", str(text or ""))
+    if not m:
+        if re.search(r'"PN":"Baseband', str(text or "")):
+            return next((u for u in (sdi or {}).get("units") or [] if BB_BOARD.match(u.get("board", ""))), {"board": "Baseband"})
+        return None
+    for u in (sdi or {}).get("units") or []:
+        if u.get("fru") == m.group(1) and BB_BOARD.match(u.get("board", "")):
+            return u
+    return {"board": "Baseband"} if re.search(r"Baseband|BB\d", str(text)) else None
 
 
 def _normal_from_sdi(al, sdi):
@@ -311,7 +330,10 @@ def _normal_from_sdi(al, sdi):
     t = sdi.get("total") or {}
     if t.get("links") and not t.get("nok"):
         out.append("สาย Fiber (CPRI)")
-    names = {u["fru"] for u in _unit_info(al, sdi) if str(u.get("fault", "")).upper() == "OFF"}
+    faulty = _fault(al, sdi)[0]
+    bad_links = {l.get("rru") for l in sdi.get("nok") or []}
+    names = {u["fru"] for u in _unit_info(al, sdi)
+             if str(u.get("fault", "")).upper() == "OFF" and u["fru"] != faulty and u["fru"] not in bad_links}
     out += sorted(names)[:2]
     return out[:3]
 
@@ -331,6 +353,8 @@ def _unit_info(al, sdi):
     for f in frus[:3]:
         u = units.get(f)
         if u:
+            if f.isdigit() and BB_BOARD.match(u.get("board", "")):
+                f = "BB"              # FieldReplaceableUnit=1 is the baseband: never show a bare "1"
             out.append({"fru": f, "model": re.sub(r"\*$", "", u.get("board", "")), "pn": u.get("pn", ""), "sn": u.get("sn", ""), "fault": u.get("fault", "")})
     return out
 
@@ -1001,7 +1025,7 @@ def unit_of(d):
     bb = None
     for a in al:      # a root-cause alarm on the baseband (FieldReplaceableUnit=1 / BBxxxx board)
         m = re.search(r"FieldReplaceableUnit=(\d+)\b", a.get("x", ""))
-        if m and not a.get("p", "").startswith("Service "):
+        if m and not a.get("p", "").startswith("Service ") and not re.search(r"Link|SFP|Ethernet|Clock|Sync|Time|SoCC|External|Door|Power|Battery|Fan|Temperature", a.get("p", ""), re.I):
             u = units.get(m.group(1))
             if u and re.match(r"BB|Baseband|DU|RANP", u.get("board", ""), re.I):
                 bb = (m.group(1), u)
@@ -1015,6 +1039,14 @@ def unit_of(d):
             name = "BB"
     elif bb and not name:
         name = "BB"
+    if re.match(r"^(BB|Baseband|DU[SL])", name, re.I) or name.isdigit():
+        name = "BB"
+        if not bb:
+            for a in al:
+                bu = _bb_unit(a.get("x", ""), {"units": d.get("units_all") or []})
+                if bu:
+                    bb = ("", bu)
+                    break
     if not name:
         return {}
     u = bb[1] if name == "BB" and bb else units.get(name, {})
