@@ -20695,6 +20695,10 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .a5-ok{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;background:var(--green-bg);font-size:13.5px}
 .a5-ok b{color:var(--green)}.a5-ok span{white-space:nowrap}.a5-ok span+span::before{content:"·";margin-right:6px;color:var(--text3)}
 .a5-ln{width:3px;height:12px;background:var(--green);margin-left:26px;border-radius:2px}.a5-ln.bad{background:repeating-linear-gradient(#dc2626 0 4px,transparent 4px 7px)}
+.a5-cmb{display:grid;gap:6px}.a5-cmb .rr{display:grid;gap:8px}.a5-cmb .rr>div{border-radius:10px;background:linear-gradient(#eef2f6,#dbe3ec);border:2px solid #c3ced9;padding:7px 9px;color:#17212e;font-size:12.5px;min-width:0}
+.a5-cmb .rr b{font-size:14px}.a5-cmb .rr .p{color:#dc2626;font-weight:800}.a5-cmb .ar{text-align:center;color:#dc2626;font-weight:900;line-height:1}
+.a5-cmb .cb{border-radius:10px;border:2px dashed #dc2626;background:var(--red-bg);padding:8px 10px;text-align:center;font-weight:800;color:#dc2626}
+.a5-cmb .cb small{display:block;font-weight:500;color:var(--text2);font-size:12px}.a5-cmb .an{text-align:center;font-size:12.5px;color:var(--text2)}
 .a5-red{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 11px;border-radius:10px;background:var(--red-bg);outline:2px solid #dc2626}
 .a5-red .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#dc2626;color:#fff;font-weight:900}
 .a5-red .nm{font-weight:800;font-size:15px;min-width:0}.a5-red small{display:block;font-weight:500;font-size:12.5px;color:var(--text2)}.a5-red .st{color:#dc2626;font-weight:800}
@@ -21017,6 +21021,10 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var dots = sdi.dots || [], dotAl = ev.some(function (a) { return /^Indoor RAP/.test(a.p); });
     var seg = dots.length && dotAl && /^(hw|cpri|vswr|oth|rx)$/.test(cause) ? 'dot' : /^(pwr|bat)$/.test(cause) ? 'power' : cause === 'ret' ? 'rcu' : cause === 'vswr' ? 'cable' : /^(cpri|ber)$/.test(cause) ? 'fiber'
       : /^(hw|rx)$/.test(cause) ? (isBB ? 'bb' : fu ? 'rru' : 'other') : 'other';
+    // VSWR on 2+ radios of one sector at the same time: the shared combiner / diplexer after them
+    var shr = d.shared || [];
+    if (seg === 'cable' && shr.length > 1 && fu === 'Combiner') seg = 'comb';
+    var shSec = shr.length && shr[0].sector ? 'Sector ' + shr[0].sector : '';
     // RET: which RCU (AntennaUnitGroup / AntennaNearUnit) the alarms name, and the RCUs on the same group from sdi
     var retBad = {}, retAug = '';
     ev.forEach(function (a) { var m = /AntennaUnitGroup=(\d+),AntennaNearUnit=(\d+)/.exec(a.x || ''); if (m) { retBad[m[2]] = 1; retAug = retAug || m[1]; } });
@@ -21032,16 +21040,17 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     if ((seg === 'cable' || (seg === 'rcu' && !cppRet)) && fu && !/ARETU|RET/i.test(fu)) ok.push(fu + ' ตัวเครื่อง');
     else if (seg === 'rcu' && cppRet) ok.push('RRU ทุกตัว');
     else if (seg === 'bb' || seg === 'power') ok.push('RRU ทุกตัว');
+    else if (seg === 'comb') shr.forEach(function (x) { ok.push(x.fru + ' ตัวเครื่อง'); });
     if (seg === 'rcu' && !cppRet && rets.length && rets.some(function (r) { return !retBad[r.anu]; })) ok.push('สาย AISG หลัก');
     var secBad = Object.keys(retSec).sort();
     var irus = []; dots.forEach(function (x) { if (irus.indexOf(x.iru) < 0) irus.push(x.iru); });
     if (seg === 'dot') { ok = ok.filter(function (x) { return !/^RRU/.test(x); }); ok.push('IRU ' + irus.length + ' ตัว'); }
     var red = { power: ['ไฟเข้า (AC → Rectifier → แบต)', mainAl, 'เสีย'], bb: [fu === 'BB' ? 'Baseband' : fu, mainAl, 'เสีย'],
-      rru: [fu, mainAl, 'เสีย'], cable: ['สาย Jumper' + (fp ? ' พอร์ต ' + fp : ''), mainAl || 'VSWR', 'เสีย'],
+      rru: [fu, mainAl, 'เสีย'], comb: ['Combiner/Diplexer' + (shSec ? ' · ' + shSec : ''), 'VSWR Over Threshold ' + shr.length + ' RRU พร้อมกัน (สายร่วมหลัง RRU)', 'สงสัย'], cable: ['สาย Jumper' + (fp ? ' พอร์ต ' + fp : ''), mainAl || 'VSWR', 'เสีย'],
       fiber: ['Fiber (CPRI)' + (nok[0] ? ' RiLink ' + nok[0].ril + ' → ' + nok[0].rru : ''), nok[0] ? nok[0].issue : mainAl, 'เสีย'],
       rcu: cppRet || !Object.keys(retBad).length ? ['ตัวควบคุม RET (ARETU) Sector ' + (secBad.join(', ') || '?'), mainAl, 'ไม่ตอบ'] : ['RCU ตัวที่ ' + Object.keys(retBad).sort().join(', '), mainAl, 'ไม่ตอบ'], other: [d.title || c[1], mainAl, 'เสีย'],
       dot: ['Radio Dot ไม่ตอบ ' + dots.filter(function (x) { return x.st === '0'; }).length + ' จาก ' + dots.length + ' ตัว', 'Indoor RAP No Connection', 'เสีย'] }[seg];
-    var where = { power: 'ไฟ DC ในตู้', bb: 'Baseband (ในตู้)', rru: fu + ' (ตัว Radio)', cable: 'สาย Jumper · ' + fu + (fp ? ' พอร์ต ' + fp : ''),
+    var where = { comb: 'Combiner/Diplexer ร่วม · ' + shr.map(function (x) { return x.fru + ' ' + x.port; }).join(' + '), power: 'ไฟ DC ในตู้', bb: 'Baseband (ในตู้)', rru: fu + ' (ตัว Radio)', cable: 'สาย Jumper · ' + fu + (fp ? ' พอร์ต ' + fp : ''),
       fiber: red[0], rcu: red[0] + (fu && !cppRet && !/ARETU/i.test(fu) ? ' · ต่อจาก ' + fu + (fp ? ' พอร์ต ' + fp : '') : ''), other: d.where || c[1], dot: 'Radio Dot / สาย LAN ฝั่ง Indoor' }[seg];
     var h = '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(where) + '</span></div>';
     if (ok.length) h += '<div class="a5-ok">✅ ' + ok.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + ' <b>Normal</b></div><div class="a5-ln bad"></div>';
@@ -21071,7 +21080,17 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
         return '<div class="a5-pt ' + st + '"><span class="h"></span><b>' + esc(p) + '</b><span class="s">' + lab + '</span></div>';
       }).join('') + '</div>';
     };
-    if (seg === 'rru' && fu) panel = dev(fu, true, mainAl || 'Fault', true, portRow());
+    if (seg === 'comb') {
+      var uu = function (n) { return (d.units_sdi || []).filter(function (x) { return x.fru === n; })[0] || {}; };
+      panel = '<div class="a5-cmb"><div class="rr" style="grid-template-columns:repeat(' + shr.length + ',minmax(0,1fr))">' + shr.map(function (x) {
+        var m = uu(x.fru);
+        return '<div><b>' + esc(x.fru) + '</b>' + (m.model ? ' <span class="a4-mtag">' + esc(m.model) + '</span>' : '') + '<div class="a5-sn">FAULT OFF · ตัวเครื่อง Normal</div>' +
+          '<div class="p">พอร์ต ' + esc(x.port) + ' · ✕ VSWR ' + esc(x.vswr || 'สูง') + '</div></div>';
+      }).join('') + '</div><div class="ar">↓ ' + shr.map(function () { return '↓'; }).slice(1).join(' ') + '</div>' +
+        '<div class="cb">✕ Combiner / Diplexer' + (shSec ? ' · ' + esc(shSec) : '') + '<small>จุดร่วมของ ' + esc(shr.map(function (x) { return x.fru; }).join(' + ')) + ' · RRU หลายตัวเสียพร้อมกัน = ไม่ใช่ Jumper ตัวเดียว</small></div>' +
+        '<div class="an">↓ สายหลัก (Feeder) → Antenna' + (shSec ? ' ' + esc(shSec) : '') + ' · ถ้าวัดแล้ว Combiner ปกติ ให้ไล่ต่อช่วงนี้</div></div>';
+    }
+    else if (seg === 'rru' && fu) panel = dev(fu, true, mainAl || 'Fault', true, portRow());
     else if (seg === 'cable' && fu) panel = dev(fu, false, 'FAULT OFF', false, portRow());
     else if (seg === 'bb') panel = dev('Baseband', true, mainAl || 'Fault', true, nok.length ? '<div class="a5-sn">RiPort (สาย CPRI ไป RRU)</div><div class="a5-rip">' + nok.slice(0, 8).map(function (l) { return '<div class="bad">' + esc(l.ril) + '</div>'; }).join('') + (tot.links > nok.length ? '<div class="na">+' + (tot.links - nok.length) + ' OK</div>' : '') + '</div>' : '');
     else if (seg === 'rcu' && cppRet) {
@@ -21119,7 +21138,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       '<span class="a4-pct" style="color:' + col + ';background:' + pctBg(pct) + '">ความเชื่อมั่น ' + pct + '%</span>' + (pct < 50 ? ' <b style="color:#b45309">⏸ รอ NOC ยืนยันก่อนสั่งงาน</b>' : '') + '</div>';
     if (mism.length) h += '<div class="a4-warn">⚠ ข้อมูล lga/sdi ไม่ตรง Node · ' + esc(mism.join(' · ')) + ' · วิเคราะห์จาก alarm ปัจจุบันอย่างเดียว</div>';
     h += '<div class="a4-b3"><div class="a4-bx"><small>📍 ไซต์</small><b>' + esc(d.where || ('ไซต์ ' + (d.site || '-'))) + '</b>' +
-      (u ? '<span class="a4-mtag">' + esc(u.model) + '</span>' : '') + (fu ? '<small>' + esc(fu + (fp ? ' · พอร์ต ' + fp : '')) + '</small>' : d.where_sub ? '<small>' + esc(d.where_sub) + '</small>' : '') + '</div>' +
+      (u && !(d.shared || []).length ? '<span class="a4-mtag">' + esc(u.model) + '</span>' : '') + (fu ? '<small>' + esc((d.shared || []).length && fu === 'Combiner' ? 'Combiner/Diplexer · ' + (d.where_sub || '') : fu + (fp ? ' · พอร์ต ' + fp : '')) + '</small>' : d.where_sub ? '<small>' + esc(d.where_sub) + '</small>' : '') + '</div>' +
       '<div class="a4-bx"><small>⏱ เริ่มตั้งแต่ (เวลาไทย)</small><b>' + esc(d.since || '-') + '</b><small>alt ' + esc(d.tz || 'UTC') + ' · ตรวจ ' + esc(d.checked || '') + '</small></div>' +
       '<div class="a4-bx imp"><small>⚠️ ผลกระทบ</small><b>' + esc(d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์') + '</b>' +
       cells.slice(0, 6).map(function (x) { return '<span class="a4-cell">' + esc(x) + '</span>'; }).join('') + (cells.length > 6 ? '<small>+' + (cells.length - 6) + ' เซลล์</small>' : '') + '</div></div>';
