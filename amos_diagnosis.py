@@ -445,9 +445,40 @@ def diagnose(row):
     }
 
 
+_ws_cache = {}      # worksheet handles: opening a sheet + finding a tab costs 2 read requests each time
+
+
+def _ws(gs_client, key, tab, maker=None):
+    """Cached worksheet handle (30 min). Google allows 60 read requests a minute for the whole dashboard."""
+    k = (key, tab)
+    hit = _ws_cache.get(k)
+    if hit and time.time() - hit[1] < 1800:
+        return hit[0]
+    sh = _retry_429(lambda: gs_client.open_by_key(key))
+    try:
+        ws = _retry_429(lambda: sh.worksheet(tab))
+    except Exception:
+        if not maker:
+            raise
+        ws = maker(sh)
+    _ws_cache[k] = (ws, time.time())
+    return ws
+
+
+def _retry_429(fn, tries=3):
+    """Run a Sheets call; on a quota error (429) wait and try again instead of failing the whole page."""
+    for i in range(tries):
+        try:
+            return fn()
+        except Exception as e:
+            if "429" not in str(e) or i == tries - 1:
+                raise
+            time.sleep(20 * (i + 1))
+
+
 def _read(gs_client):
-    ws = gs_client.open_by_key(AMOS_SHEET_ID).worksheet(AMOS_TAB)
-    vals = ws.get_all_values()
+    ws = _ws(gs_client, AMOS_SHEET_ID, AMOS_TAB)
+    vals = _retry_429(ws.get_all_values)
     if not vals:
         return []
     head = [h.strip() for h in vals[0]]
@@ -472,7 +503,11 @@ def load(gs_client, use_cache=True):
                     latest[inc] = r
             data = {inc: diagnose(r) for inc, r in latest.items()}
             _cache["data"], _cache["ts"] = data, time.time()
-    ai = _ai_rows(gs_client)
+            _raw.update(rows=latest, ts=time.time())     # the alarm text Claude gets: same read, no second request
+    try:
+        ai = _ai_rows(gs_client)
+    except Exception:
+        ai = {}            # page still shows the rule results; automatic rounds stop on their own read of the tab
     out = {}
     for inc, d in data.items():
         a = _ai_for(d, ai)
@@ -547,13 +582,12 @@ def ai_enabled():
 
 def _ai_ws(gs_client):
     from realtime_monitor import REALTIME_SHEET_ID
-    sh = gs_client.open_by_key(REALTIME_SHEET_ID)
-    try:
-        return sh.worksheet(AI_TAB)
-    except Exception:
+
+    def make(sh):
         ws = sh.add_worksheet(title=AI_TAB, rows=500, cols=5)
         ws.update(range_name="A1", values=[["inc", "hash", "json", "analyzed_at", "usd"]], value_input_option="RAW")
         return ws
+    return _ws(gs_client, REALTIME_SHEET_ID, AI_TAB, make)
 
 
 def _ai_rows(gs_client):
@@ -565,7 +599,7 @@ def _ai_rows(gs_client):
             return _ai["rows"]
         rows, by_hash = {}, {}
         try:
-            for r in _ai_ws(gs_client).get_all_values()[1:]:
+            for r in _retry_429(_ai_ws(gs_client).get_all_values)[1:]:
                 if len(r) >= 3 and r[0] and r[2]:
                     try:
                         j = json.loads(r[2])
@@ -580,6 +614,8 @@ def _ai_rows(gs_client):
             log.exception("AMOS AI cache read failed")
             if _ai["rows"] is not None:
                 return _ai["rows"]
+            # never treat an unreadable tab as "nothing read yet": that would send every ticket to Claude again
+            raise
         _ai["rows"], _ai["by_hash"], _ai["ts"] = rows, by_hash, time.time()
         return rows
 
@@ -900,7 +936,7 @@ def _release(h):
         _busy_hash.discard(h)
 
 
-AI_WORKERS = int(os.environ.get("AMOS_AI_WORKERS", "4") or 4)   # Claude calls in parallel (one call takes ~5-30 s)
+AI_WORKERS = int(os.environ.get("AMOS_AI_WORKERS", "2") or 2)   # Claude calls in parallel (one call takes ~5-30 s)
 
 
 def _one(gs_client, d):
@@ -963,7 +999,7 @@ _raw = {"rows": None, "ts": 0.0}
 
 
 def _raw_text(gs_client, inc):
-    if _raw["rows"] is None or time.time() - _raw["ts"] > 120:
+    if _raw["rows"] is None or time.time() - _raw["ts"] > CACHE_TTL:
         latest = {}
         for r in _read(gs_client):
             k = str(r.get("INC Number", "")).strip().upper()
