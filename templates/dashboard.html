@@ -20907,6 +20907,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     return '<div class="am-prog"><div class="am-prog-h"><span>Claude อ่านแล้ว <b>' + dn + ' / ' + tot + '</b> ใบ (' + pc + '%)</span><span>' + st + '</span></div>' +
       '<div class="am-prog-b"><i style="width:' + pc + '%"></i></div>' +
       '<div class="am-prog-f">AI วันนี้ ' + (ai.calls_today || 0) + ' ครั้ง · $' + (ai.usd_today || 0) + ' / เพดาน $' + ai.budget +
+      (ai.young ? ' · รอค้างครบ ' + (ai.min_age_h || 2) + ' ชม. ' + ai.young + ' ใบ (กดเปิดการ์ดเพื่ออ่านทันที)' : '') +
       (ai.last_error && showErr ? ' · <span style="color:#B23A3A">' + esc(ai.last_error.slice(0, 140)) + '</span>' : '') + '</div></div>';
   }
   function pctCol(p) { return p >= 90 ? '#15803d' : p >= 75 ? '#65a30d' : p >= 50 ? '#b45309' : '#B23A3A'; }
