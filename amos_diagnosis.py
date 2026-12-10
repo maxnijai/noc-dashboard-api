@@ -789,7 +789,7 @@ def run_ai_batch(gs_client, max_items=150, manual=False):
     if not manual and _night():
         return {"enabled": True, "skipped": "night", "sent": 0}
     done = _ai_rows(gs_client)
-    todo, alias = [], []
+    todo, alias, young = [], [], 0
     for inc, d in rules.items():
         a = _ai_for(d, done)
         if a:
@@ -797,8 +797,12 @@ def run_ai_batch(gs_client, max_items=150, manual=False):
                 alias.append((d, a))      # answer paid for under the old fingerprint / another ticket: file it, no new call
             continue
         if d.get("root", True) and not _failed_today(d["hash"]):   # only X2 / Service alarms stay on the rules
-            todo.append(d)
+            if _old_enough(d):
+                todo.append(d)
+            else:
+                young += 1
     _write_alias(gs_client, alias)
+    _ai["young"] = young
     todo.sort(key=lambda d: (0 if str(d["sev"]).startswith("SA") else 1, not d["unav"]))
     # one Claude call per node + alarm set: other tickets on the same node get the same answer
     by_node = {}
@@ -839,6 +843,30 @@ def _write_alias(gs_client, alias):
     except Exception:
         log.exception("AMOS AI alias write failed")
     _remember([(d["inc"], d["hash"], {k: v for k, v in a.items() if k not in ("hash", "at")}) for d, a in alias], at)
+
+
+AI_MIN_AGE_H = float(os.environ.get("AMOS_AI_MIN_AGE_H", "2") or 2)   # automatic rounds skip tickets younger than this
+
+
+def _age_h(d):
+    """Hours since the ticket opened ('04/12/2026 17:44:07', Bangkok time); None when the date cannot be read."""
+    from datetime import datetime
+    m = re.match(r"(\d{1,2})/(\d{1,2})/(\d{4}) (\d{1,2}):(\d{2})", str(d.get("open") or ""))
+    if not m:
+        return None
+    day, mon, yr, hh, mm = (int(x) for x in m.groups())
+    try:
+        opened = datetime(yr, mon, day, hh, mm)
+    except ValueError:
+        return None
+    return (bangkok_now().replace(tzinfo=None) - opened).total_seconds() / 3600
+
+
+def _old_enough(d):
+    """Tickets that clear by themselves within a couple of hours (flaps, short power dips) are never paid for;
+    the card still asks Claude at once when someone opens it."""
+    a = _age_h(d)
+    return a is None or a >= AI_MIN_AGE_H
 
 
 _failed = {"day": "", "hash": set()}     # fingerprints whose reply failed today: no second payment the same day
@@ -959,7 +987,9 @@ def ai_status():
         data = _cache["data"] or {}
     rows = _ai["rows"] or {}
     st["total"] = len(data)
-    st["done"] = sum(1 for inc, d in data.items() if _ai_for(d, rows) or not d.get("root", True))
+    st["done"] = sum(1 for inc, d in data.items() if _ai_for(d, rows) or not d.get("root", True) or not _old_enough(d))
+    st["young"] = sum(1 for d in data.values() if d.get("root", True) and not _ai_for(d, rows) and not _old_enough(d))
+    st["min_age_h"] = AI_MIN_AGE_H
     if _ai.get("next_at"):
         from datetime import timedelta
         st["next_run"] = (bangkok_now() + timedelta(seconds=max(0, _ai["next_at"] - time.time()))).strftime("%H:%M")
