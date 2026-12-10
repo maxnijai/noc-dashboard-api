@@ -21012,13 +21012,15 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var fset = {}, mr = /^\s*([A-H])\s*-\s*([A-H])\s*$/.exec(fp);
     if (mr) { for (var cc = mr[1].charCodeAt(0); cc <= mr[2].charCodeAt(0); cc++) fset[String.fromCharCode(cc)] = 1; }
     else (fp.match(/[A-H]/g) || []).forEach(function (k) { fset[k] = 1; });
+    // "CUT" only when the alarm shows an open line (VSWR inf / Return Loss 0 dB); otherwise the cable is degraded, not cut
+    var cutLike = ev.concat(d.port_alarms || []).some(function (a) { return /VSWR|Return Loss|Reflected/i.test(a.p) && /\binf\b|Return Loss 0(\.0+)? dB|RL 0(\.0+)?\b|open/i.test(a.x || ''); });
     var plist = (ports || []).slice(); if (seg === 'rcu' && fp && plist.indexOf(fp) < 0) plist.push(fp);
     var portRow = function () {
       if (!plist.length) return '';
       return '<div class="a5-prt" style="grid-template-columns:repeat(' + plist.length + ',minmax(0,1fr))">' + plist.map(function (p) {
         var st = '', lab = 'Normal';
         if (seg === 'rcu' && p === fp) { st = 'aisg'; lab = 'AISG'; }
-        else if (seg === 'cable' && fset[p]) { st = 'bad'; lab = '✕ CUT'; }
+        else if (seg === 'cable' && fset[p]) { st = 'bad'; lab = cutLike ? '✕ CUT' : '✕ VSWR สูง'; }
         else if (rfb[p] && seg === 'rru') { st = 'bad'; lab = 'BP=' + rfb[p].bp; }
         else if (seg === 'rru' && !Object.keys(rfb).length && fset[p]) { st = 'bad'; lab = '✕'; }
         return '<div class="a5-pt ' + st + '"><span class="h"></span><b>' + esc(p) + '</b><span class="s">' + lab + '</span></div>';
