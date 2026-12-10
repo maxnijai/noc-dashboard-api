@@ -18883,7 +18883,7 @@ redraw();
   const TH_M = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
   const TH_D = ['อา','จ','อ','พ','พฤ','ศ','ส'];
   const COLORS = ['#2563eb','#d97706','#16a34a','#7c3aed','#0891b2','#be185d','#65a30d','#9333ea'];
-  const F7 = { compact: true, data: null, ts: 0, inflight: null, err: '', grp: 'all', sel: new Set(), tab: 'sum', dd: false, cs: 'ALL', fC: '', fPD: '', catK: '0', cfN: '', planK: '0', fM: '', fPT: '', fG: '', fP: '', fD: '', fF: '', fQ: '', sortD: 'dist', terr: {}, dirty: {}, saving: {}, kdirty: {}, ksaving: {}, kerr: {} };
+  const F7 = { unK: '', fU: '', compact: true, data: null, ts: 0, inflight: null, err: '', grp: 'all', sel: new Set(), tab: 'sum', dd: false, cs: 'ALL', fC: '', fPD: '', catK: '0', cfN: '', planK: '0', fM: '', fPT: '', fG: '', fP: '', fD: '', fF: '', fQ: '', sortD: 'dist', terr: {}, dirty: {}, saving: {}, kdirty: {}, ksaving: {}, kerr: {} };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sum = a => a.reduce((x, y) => x + y, 0);
   const pd = ds => { const p = ds.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); };
@@ -19184,6 +19184,47 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
     document.getElementById('fc7-catk').onchange = e => { F7.catK = e.target.value; renderCatTable(F7.m); };
   }
 
+  // Equipment AMOS points at (model) x Category: which radio / baseband models the NSA3/NSA4 backlog needs.
+  const UNIT_NA = '— ไม่ใช่ RRU/BB', UNIT_NO = '(ยังไม่มีผล AMOS)';
+  function unitKey(t) {
+    if (!t.amos) return UNIT_NO;
+    const u = t.unit || {}, n = u.name || '';
+    if (!n) return UNIT_NA;
+    if (/^Radio Dot/.test(n)) return 'Radio Dot ' + (u.model || '');
+    if (n === 'BB') return 'Baseband ' + (u.model || '');
+    if (/ARETU|RCU|RET/i.test(n)) return 'RET (ตัวปรับ Tilt)';
+    return u.model || 'RRU (ไม่ทราบรุ่น)';
+  }
+  function unitGroup(k) { return k === UNIT_NO ? 9 : k === UNIT_NA ? 8 : /^Baseband/.test(k) ? 2 : /^RET/.test(k) ? 3 : /^Radio Dot/.test(k) ? 4 : 1; }
+  function renderUnitTable(m) {
+    const box = document.getElementById('fc7-unit'); if (!box) return;
+    if (F7.tab !== 'sum') { box.style.display = 'none'; return; }
+    box.style.display = '';
+    const K = F7.unK == null ? '' : F7.unK, inScope = t => K === '' || t.k === +K, cell = {}, rowT = {}, colT = {}, enc = c => encodeURIComponent(c);
+    m.T.filter(inScope).forEach(t => { const r = unitKey(t), c = t.cat || '(ไม่ระบุ)'; (cell[r] = cell[r] || {})[c] = (cell[r][c] || 0) + 1; rowT[r] = (rowT[r] || 0) + 1; colT[c] = (colT[c] || 0) + 1; });
+    const rows = Object.keys(rowT).sort((a, b) => (unitGroup(a) - unitGroup(b)) || (rowT[b] - rowT[a]) || a.localeCompare(b));
+    const cols = Object.keys(colT).sort((a, b) => (colT[b] - colT[a]) || a.localeCompare(b));
+    const det = rows.filter(r => unitGroup(r) < 8), mx = Math.max(1, ...det.flatMap(r => cols.map(c => (cell[r] || {})[c] || 0)));
+    const nDet = sum(det.map(r => rowT[r])), grand = sum(Object.values(rowT));
+    const grpLab = ['', 'RRU / Radio', 'Baseband', 'RET', 'Indoor (Radio Dot)'];
+    let h = `<table class="ct"><tr><th class="l" style="vertical-align:bottom;min-width:200px">🔧 อุปกรณ์ (AMOS)</th>${cols.map(c => `<th class="rot" title="${esc(c)}"><span>${esc(c)}</span></th>`).join('')}<th class="rot"><span>รวม</span></th></tr>`;
+    let lastG = 0;
+    rows.forEach(r => {
+      const g = unitGroup(r), dim = g >= 8;
+      if (g !== lastG && g < 8) { h += `<tr><td class="l" colspan="${cols.length + 2}" style="background:var(--bg3);font-size:11.5px;font-weight:800;color:var(--text2)">${grpLab[g]}</td></tr>`; }
+      if (g >= 8 && lastG < 8) h += `<tr class="sub"><td class="l">รวมที่ AMOS ชี้อุปกรณ์ได้</td>${cols.map(c => { const v = sum(det.map(x => (cell[x] || {})[c] || 0)); return v ? `<td class="n">${v}</td>` : '<td></td>'; }).join('')}<td class="n">${nDet}</td></tr>`;
+      lastG = g;
+      h += `<tr${dim ? ' style="color:var(--text3)"' : ''}><td class="n l" data-fc7-du="${K}||${enc(r)}" style="${dim ? '' : 'font-weight:700'}">${g < 8 ? '<span style="display:inline-block;background:#1e293b;color:#fff;border-radius:5px;padding:0 7px;font-size:12px">' + esc(r) + '</span>' : esc(r)}</td>${cols.map(c => { const v = (cell[r] || {})[c] || 0; return v ? `<td class="n" style="${dim ? '' : catHeat(v, mx)}" data-fc7-du="${K}|${enc(c)}|${enc(r)}">${v}</td>` : '<td></td>'; }).join('')}<td class="n tc" data-fc7-du="${K}||${enc(r)}">${rowT[r]}</td></tr>`;
+    });
+    if (lastG < 8 && det.length) h += `<tr class="sub"><td class="l">รวมที่ AMOS ชี้อุปกรณ์ได้</td>${cols.map(c => { const v = sum(det.map(x => (cell[x] || {})[c] || 0)); return v ? `<td class="n">${v}</td>` : '<td></td>'; }).join('')}<td class="n">${nDet}</td></tr>`;
+    h += `<tr class="sub"><td class="l">ผลรวมทุกใบ</td>${cols.map(c => `<td class="n">${colT[c] || ''}</td>`).join('')}<td class="n">${grand}</td></tr></table>`;
+    const opts = [['0', 'P0 แล้ว'], ...[1, 2, 3, 4, 5, 6, 7].map(k => [String(k), 'P0 ใน ' + k + ' วัน']), ['', 'ทุกใบ (P0 แล้ว + ใน 7 วัน)']];
+    box.innerHTML = `<div class="hd"><div><h2>🔧 อุปกรณ์ (AMOS) × Category</h2><div class="sb">รุ่นอุปกรณ์ที่ AMOS ชี้ว่าเสีย แยกตาม Category · ใช้ดูว่าต้องเตรียม Spare รุ่นไหนกี่ตัว · AMOS ชี้อุปกรณ์ได้ <b>${nDet}</b> จาก ${grand} ใบ · กดช่องเพื่อดูรายใบข้างล่าง</div></div>
+      <label class="sb">นับเฉพาะ: <select id="fc7-unk">${opts.map(o => `<option value="${o[0]}"${K === o[0] ? ' selected' : ''}>${o[1]}</option>`).join('')}</select></label></div>
+      <div class="sc7" style="max-height:none;overflow-x:auto">${rows.length ? h : '<div class="sb" style="padding:12px">ไม่มีใบในขั้นนี้</div>'}</div>`;
+    document.getElementById('fc7-unk').onchange = e => { F7.unK = e.target.value; renderUnitTable(F7.m); };
+  }
+
   // Category x Flag Logic (P0 now / in 1..7 days). Click a cell -> same ticket drill-down as the other tables.
   function renderCfTable(m) {
     const box = document.getElementById('fc7-cf'); if (!box) return;
@@ -19278,6 +19319,7 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
     const fl = [];
     if (F7.fG) fl.push(F7.fG === '#none' ? '(ไม่ระบุกลุ่ม)' : F7.fG);
     if (F7.fC) fl.push(F7.fC);
+    if (F7.fU) fl.push('🔧 ' + F7.fU);
     if (F7.fPT) fl.push('Plan วันนี้'); if (F7.fM) fl.push('Mateline: ' + (GGS_COLS.filter(c => c[0] === F7.fM)[0] || [0, F7.fM])[1]); if (F7.fPD) fl.push('Plan ' + dShort(F7.fPD)); else if (F7.fF === 'late') fl.push('Plan เลยกำหนด'); else if (F7.fF === 'no') fl.push('ไม่มี Plan');
     if (F7.fD !== '') fl.push(F7.fD === '0' ? 'P0 แล้ว' : 'P0 ใน ' + F7.fD + ' วัน');
     document.getElementById('fc7-ddt').textContent = 'รายใบ · แก้ Detail / Plan ได้' + (fl.length ? ' — ' + fl.join(' · ') : ' — ทุกใบ');
@@ -19285,13 +19327,13 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
   }
   function openDD(g, k, c, x) {
     x = x || {};
-    F7.tab = 'sum'; F7.dd = true; F7.fG = g; F7.fD = k; F7.fC = c || ''; F7.fP = ''; F7.fF = x.fF || ''; F7.fPD = x.fPD || ''; F7.fM = x.fM || ''; F7.fPT = x.fPT || ''; F7.fQ = '';
+    F7.tab = 'sum'; F7.dd = true; F7.fG = g; F7.fD = k; F7.fC = c || ''; F7.fP = ''; F7.fF = x.fF || ''; F7.fPD = x.fPD || ''; F7.fM = x.fM || ''; F7.fPT = x.fPT || ''; F7.fU = x.fU || ''; F7.fQ = '';
     renderTable(); const w = document.getElementById('fc7-ddw'); if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function renderTable() {
     const m = F7.m, d = F7.data, el = document.getElementById('fc7-tbl');
     document.querySelectorAll('#fc7-box .tab').forEach(x => x.classList.toggle('a', x.dataset.fc7Tab === F7.tab));
-    renderCatTable(m); renderCfTable(m); renderPlanTable(m); renderGgsTables(m); renderDD();
+    renderCatTable(m); renderCfTable(m); renderUnitTable(m); renderPlanTable(m); renderGgsTables(m); renderDD();
     el.style.maxHeight = F7.tab === 'sum' ? 'none' : '';   // summary shows in full; the page scrolls, not the table
     if (F7.tab === 'sum') { renderSummary(m, el); return; }
     if (F7.tab === 'prov') {
@@ -19308,7 +19350,7 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
   function renderTickets(el) {
     const m = F7.m, d = F7.data;
     const cnt = k => m.T.filter(t => flagOf(t).k === k).length;
-    const list = m.T.filter(t => (!F7.fP || t.prov === F7.fP) && (F7.fG === '#none' ? !gkey(t) : gOk(t, F7.fG)) && (!F7.fC || (t.cat || '(ไม่ระบุ)') === F7.fC) && (!F7.fPD || t.plan === F7.fPD) && (!F7.fPT || t.plan === d.today) && (!F7.fM || (t.ml || 'nf') === F7.fM) && (F7.fD === '' || t.k === +F7.fD) && (!F7.fF || flagOf(t).k === F7.fF) &&
+    const list = m.T.filter(t => (!F7.fP || t.prov === F7.fP) && (F7.fG === '#none' ? !gkey(t) : gOk(t, F7.fG)) && (!F7.fC || (t.cat || '(ไม่ระบุ)') === F7.fC) && (!F7.fU || unitKey(t) === F7.fU) && (!F7.fPD || t.plan === F7.fPD) && (!F7.fPT || t.plan === d.today) && (!F7.fM || (t.ml || 'nf') === F7.fM) && (F7.fD === '' || t.k === +F7.fD) && (!F7.fF || flagOf(t).k === F7.fF) &&
       (!F7.fQ || (t.id + ' ' + t.site + ' ' + t.subject).toLowerCase().includes(F7.fQ.toLowerCase())))
       .sort((a, b) => F7.sortD === 'dist' ? (a.prov.localeCompare(b.prov, 'th') || (a.dist || '￿').localeCompare(b.dist || '￿', 'th') || a.k - b.k || a.id.localeCompare(b.id)) : (a.k - b.k || (flagOf(a).k === 'no' ? 0 : 1) - (flagOf(b).k === 'no' ? 0 : 1) || a.prov.localeCompare(b.prov, 'th')));
     const shown = list.slice(0, 100);
@@ -19509,6 +19551,7 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
         <div class="sc7" id="fc7-tbl"></div>
         <div id="fc7-cat" style="display:none;margin-top:18px;padding-top:12px;border-top:2px solid var(--border)"></div>
         <div id="fc7-cf" style="display:none;margin-top:18px;padding-top:12px;border-top:2px solid var(--border)"></div>
+        <div id="fc7-unit" style="display:none;margin-top:18px;padding-top:12px;border-top:2px solid var(--border)"></div>
         <div id="fc7-plan" style="display:none;margin-top:18px;padding-top:12px;border-top:2px solid var(--border)"></div>
         <div id="fc7-ggs1" style="display:none;margin-top:18px;padding-top:12px;border-top:2px solid var(--border)"></div>
         <div id="fc7-ggs2" style="display:none;margin-top:18px;padding-top:12px;border-top:2px solid var(--border)"></div>
@@ -19520,6 +19563,7 @@ const G2P = { 'NOR1-CMI1': 'เชียงใหม่', 'NOR1-CMI2': 'เช�
       const dd = e.target.closest('[data-fc7-dd]'); if (dd) { const pr = dd.dataset.fc7Dd.split('|'); openDD(pr[0], pr[1]); return; }
       const dp = e.target.closest('[data-fc7-dp]'); if (dp) { const pr = dp.dataset.fc7Dp.split('|'); openDD(pr[0], pr[1], '', pr[2] === 'none' ? { fF: 'no' } : pr[2] === 'late' ? { fF: 'late' } : pr[2] === 'date' ? { fPD: pr[3] } : {}); return; }
       const gm = e.target.closest('[data-fc7-gm]'); if (gm) { const pr = gm.dataset.fc7Gm.split('|'); openDD(pr[0], '0', '', { fM: pr[1], fPT: pr[2] === 't' ? '1' : '' }); return; }
+      const du = e.target.closest('[data-fc7-du]'); if (du) { const pr = du.dataset.fc7Du.split('|'); openDD('', pr[0], decodeURIComponent(pr[1] || ''), { fU: decodeURIComponent(pr[2] || '') }); return; }
       const dc = e.target.closest('[data-fc7-dc]'); if (dc) { const pr = dc.dataset.fc7Dc.split('|'); openDD(pr[0], pr[1], decodeURIComponent(pr[2] || '')); return; }
       if (e.target.closest('[data-fc7-ddx]')) { F7.dd = false; renderDD(); return; }
       const kt = e.target.closest('[data-fc7-k]'); if (kt) { openDD('', kt.dataset.fc7K); return; }
