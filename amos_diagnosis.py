@@ -519,22 +519,23 @@ PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่�
 - ชื่อ alarm ให้คงภาษาอังกฤษตามต้นฉบับ (เช่น VSWR Over Threshold, Link Failure) ห้ามแปล
 - ใช้คำว่า Normal แทนคำว่า "ปกติ"
 - title: ภาษาคนที่ช่างอ่านเข้าใจทันที ไม่เกิน 45 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น "สาย Fiber (CPRI) จาก DU ไป RRU ขาด", "Radio RRU-4 เสีย ส่งสัญญาณไม่ได้", "ไฟ AC ไซต์ดับ" ห้ามใส่ชื่อ MO เช่น FieldReplaceableUnit=, RiLink=
-- tech: บรรทัดศัพท์เทคนิค ไม่เกิน 80 ตัวอักษร รูปแบบ "Specific Problem · MO/พอร์ต · รายละเอียดสั้น" เช่น "Link Failure · RiLink=A Not in operation · Near end RiPort A"
+- tech: บรรทัดศัพท์เทคนิค ไม่เกิน 60 ตัวอักษร รูปแบบ "Specific Problem · MO/พอร์ต · รายละเอียดสั้น" เช่น "Link Failure · RiLink=A Not in operation · Near end RiPort A"
 - where: ไม่เกิน 30 ตัวอักษร เช่น "ไซต์ CMIA011"
 - where_sub: ไม่เกิน 45 ตัวอักษร จุดในไซต์ เช่น "Baseband RiPort A → RRU Sector 1"
-- noc: งานที่ NOC ทำได้จากระยะไกลก่อนส่งทีม สูงสุด 2 ข้อ ข้อละไม่เกิน 70 ตัวอักษร หรือ [] (เช่น "ยังไม่ต้องรอ RRU สำรอง · ให้ทีมทดสอบสายก่อน")
+- noc: งานที่ NOC ทำได้จากระยะไกลก่อนส่งทีม สูงสุด 1 ข้อ ไม่เกิน 60 ตัวอักษร หรือ [] (เช่น "ยังไม่ต้องรอ RRU สำรอง · ให้ทีมทดสอบสายก่อน")
 - normal: สิ่งที่หลักฐานยืนยันว่า Normal สูงสุด 3 ข้อ ข้อละไม่เกิน 25 ตัวอักษร เช่น "ไฟเข้า RRU", "สาย Fiber (CPRI)", "RRU-5" (ใส่เฉพาะที่มีหลักฐานจาก sdi/lga)
 - fault_unit: อุปกรณ์ที่เสีย เช่น "RRU-5" หรือ "" · fault_port: พอร์ตที่เสีย เช่น "A" หรือ ""
-- steps = รายการตรวจสอบของทีมหน้างาน (งานหน้างานเท่านั้น ห้ามใส่งาน OSS/Lock/Unlock/License) สูงสุด 5 ข้อ เรียงเช็คก่อนแล้วค่อยเปลี่ยน ข้อสุดท้ายคือถ่ายรูป/แจ้ง NOC เช็ค alarm หาย แต่ละข้อ {"do": คำสั่งสั้น ขึ้นต้นด้วยกริยา ไม่เกิน 55 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น -48 V, Tx/Rx power, RiPort, OTDR, Site Master, "why": เหตุผล/เกณฑ์ตัดสิน ไม่เกิน 70 ตัวอักษร หรือว่าง}
-- parts: สูงสุด 6 รายการ {"kind": "r"=ต้องเปลี่ยน | "c"=เอาไปเผื่อ | "t"=เครื่องมือ, "name": ไม่เกิน 35 ตัวอักษร, "note": PN/SN/เงื่อนไข หรือว่าง} · ถ้าอาจต้องเปลี่ยน Radio ให้ใส่รุ่นจาก sdi (เช่น "RRU4432 B28") kind "c" และ note เงื่อนไข
+- steps = รายการตรวจสอบของทีมหน้างาน (งานหน้างานเท่านั้น ห้ามใส่งาน OSS/Lock/Unlock/License) สูงสุด 4 ข้อ เรียงเช็คก่อนแล้วค่อยเปลี่ยน ข้อสุดท้ายคือถ่ายรูป/แจ้ง NOC เช็ค alarm หาย แต่ละข้อ {"do": คำสั่งสั้น ขึ้นต้นด้วยกริยา ไม่เกิน 55 ตัวอักษร ใช้ศัพท์หน้างานได้ เช่น -48 V, Tx/Rx power, RiPort, OTDR, Site Master, "why": เหตุผล/เกณฑ์ตัดสิน ไม่เกิน 45 ตัวอักษร หรือว่าง}
+- parts: สูงสุด 4 รายการ {"kind": "r"=ต้องเปลี่ยน | "c"=เอาไปเผื่อ | "t"=เครื่องมือ, "name": ไม่เกิน 35 ตัวอักษร, "note": PN/SN/เงื่อนไข หรือว่าง} · ถ้าอาจต้องเปลี่ยน Radio ให้ใส่รุ่นจาก sdi (เช่น "RRU4432 B28") kind "c" และ note เงื่อนไข
 - confidence_pct: 0-100 ตามเกณฑ์
     90-100 = Ericsson ผูกต้นเหตุ→เซลล์ด้วย P/S + ระบุอุปกรณ์/พอร์ต + ไม่มี alarm อื่นแย่ง
     75-89  = ต้นเหตุชัด แต่ยังต้องแยกชิ้นส่วนที่หน้างาน หรือไม่มีโค้ดผูก
     50-74  = มีหลาย alarm ที่อาจเป็นต้นเหตุ ต้องเช็คก่อนเปลี่ยนอุปกรณ์
     0-49   = ข้อมูลไม่พอ/ผิดปกติ เช่น X2 อย่างเดียว, External Alarm ขึ้นทุกพอร์ต, alarm เกิดหลังเปิด Ticket หลายชั่วโมง
-- reason: ทำไมได้ % นี้ ไม่เกิน 160 ตัวอักษร เขียนเป็นข้อสั้นคั่นด้วย " · " ใส่ (+) หรือ (−n) ท้ายแต่ละข้อ
+- reason: ทำไมได้ % นี้ ไม่เกิน 120 ตัวอักษร เขียนเป็นข้อสั้นคั่นด้วย " · " ใส่ (+) หรือ (−n) ท้ายแต่ละข้อ
 
 ตอบเป็น JSON เท่านั้น ไม่มีข้อความอื่น:
+ตอบเป็น JSON ก้อนเดียวเท่านั้น ห้ามมีข้อความก่อนหรือหลัง ห้ามขึ้นบรรทัดใหม่ภายใน JSON · ทุกช่องให้สั้นที่สุดตามเกณฑ์ (ทั้งก้อนไม่เกิน 1,200 ตัวอักษร)
 {"cause_key":"pwr|bat|cpri|ber|hw|vswr|rx|ret|sync|env|fan|cfg|x2|oth","title":"","tech":"","where":"","where_sub":"",
  "fault_unit":"","fault_port":"","normal":[""],"noc":[""],
  "steps":[{"do":"","why":""}],"parts":[{"kind":"r","name":"","note":""}],"confidence_pct":0,"reason":""}"""
@@ -569,6 +570,8 @@ def _ai_rows(gs_client):
                     try:
                         j = json.loads(r[2])
                         j["hash"], j["at"] = r[1], r[3] if len(r) > 3 else ""
+                        if not j.get("cause_key"):
+                            continue          # a cut-off reply saved before 10/12: read that ticket again once
                         rows[r[0].upper()] = j
                         by_hash[r[1]] = j
                     except ValueError:
@@ -715,7 +718,7 @@ def _parse_json(text):
 def _call_claude(payload):
     body = json.dumps({
         "model": os.environ.get("AMOS_AI_MODEL", "claude-haiku-5-5"),
-        "max_tokens": int(os.environ.get("AMOS_AI_MAX_TOKENS", "4000") or 4000),
+        "max_tokens": int(os.environ.get("AMOS_AI_MAX_TOKENS", "3000") or 3000),
         "system": [{"type": "text", "text": PROMPT, "cache_control": {"type": "ephemeral"}}],   # same for every ticket -> cached
         "messages": [{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
     }).encode("utf-8")
@@ -730,8 +733,11 @@ def _call_claude(payload):
     usd = (u.get("input_tokens", 0) * AI_PRICE_IN + u.get("output_tokens", 0) * AI_PRICE_OUT
            + (u.get("cache_creation_input_tokens") or 0) * AI_PRICE_IN * 1.25 + (u.get("cache_read_input_tokens") or 0) * AI_PRICE_IN * 0.1) / 1e6
     text = "".join(b.get("text", "") for b in res.get("content", []) if b.get("type") == "text")
+    if res.get("stop_reason") == "max_tokens":
+        # cut-off reply: the first complete {...} would be one step, not the answer (seen on 09/12) -> never save it
+        raise AIError("คำตอบยาวเกิน max_tokens (out=%s) · ไม่บันทึก" % u.get("output_tokens"), usd)
     j = _parse_json(text)
-    if not isinstance(j, dict):
+    if not isinstance(j, dict) or not j.get("cause_key"):
         raise AIError("Claude ไม่ได้ตอบเป็น JSON (stop_reason=%s, blocks=%s, text=%r)" % (
             res.get("stop_reason"), [b.get("type") for b in res.get("content", [])], text[:200]), usd)
     # tokens [input, output, cache write, cache read]: kept in the answer so the AMOS_Diagnosis tab shows whether the
@@ -790,7 +796,7 @@ def run_ai_batch(gs_client, max_items=150, manual=False):
             if a.get("hash") != d["hash"]:
                 alias.append((d, a))      # answer paid for under the old fingerprint / another ticket: file it, no new call
             continue
-        if d.get("root", True):           # tickets with only X2 / Service alarms stay on the rules (Claude adds nothing)
+        if d.get("root", True) and not _failed_today(d["hash"]):   # only X2 / Service alarms stay on the rules
             todo.append(d)
     _write_alias(gs_client, alias)
     todo.sort(key=lambda d: (0 if str(d["sev"]).startswith("SA") else 1, not d["unav"]))
@@ -833,6 +839,20 @@ def _write_alias(gs_client, alias):
     except Exception:
         log.exception("AMOS AI alias write failed")
     _remember([(d["inc"], d["hash"], {k: v for k, v in a.items() if k not in ("hash", "at")}) for d, a in alias], at)
+
+
+_failed = {"day": "", "hash": set()}     # fingerprints whose reply failed today: no second payment the same day
+
+
+def _failed_today(h):
+    return _failed["day"] == bangkok_now().strftime("%Y-%m-%d") and h in _failed["hash"]
+
+
+def _mark_failed(h):
+    today = bangkok_now().strftime("%Y-%m-%d")
+    if _failed["day"] != today:
+        _failed.update(day=today, hash=set())
+    _failed["hash"].add(h)
 
 
 _busy_hash = set()        # alarm sets Claude is reading right now (round or popup): never pay twice for one
@@ -895,6 +915,8 @@ def _batch_loop(gs_client, todo, max_items, ws):
                 _ai["run_sent"] = state["sent"]
         except Exception as e:
             _ai["usd"] += getattr(e, "usd", 0.0)       # a failed reply is still billed
+            if getattr(e, "usd", 0.0):
+                _mark_failed(d["hash"])
             _ai["calls"] += 1 if getattr(e, "usd", 0.0) else 0
             _ai["last_error"] = str(e)[:300]
             log.warning("AMOS AI failed for %s: %s", d["inc"], str(e)[:400])
@@ -990,6 +1012,9 @@ def analyze_one(gs_client, inc):
     if not d.get("root", True):
         out["ai_note"] = "มีแค่ alarm X2 / Service · ใช้ผลจากกฎ ไม่ส่ง Claude"
         return out
+    if _failed_today(d["hash"]):
+        out["ai_note"] = "Claude อ่านใบนี้ไม่สำเร็จไปแล้ววันนี้ · ใช้ผลจากกฎ (ไม่จ่ายซ้ำ)"
+        return out
     if not _claim(d["hash"]):
         out["ai_note"] = "Claude กำลังวิเคราะห์ alarm ชุดนี้อยู่"
         return out
@@ -1000,6 +1025,8 @@ def analyze_one(gs_client, inc):
         except Exception as e:
             _ai["usd"] += getattr(e, "usd", 0.0)
             _ai["calls"] += 1 if getattr(e, "usd", 0.0) else 0
+            if getattr(e, "usd", 0.0):
+                _mark_failed(d["hash"])
             _ai["last_error"] = str(e)[:300]
             log.warning("AMOS AI (on demand) failed for %s: %s", inc, str(e)[:400])
             out["ai_note"] = "Claude วิเคราะห์ไม่สำเร็จ: " + str(e)[:160]
