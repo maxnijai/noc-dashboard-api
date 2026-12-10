@@ -321,6 +321,63 @@ def _fault(al, sdi):
     return "", ""
 
 
+SHARED_TITLE = "Combiner/Diplexer หรือสายร่วมเสีย (VSWR หลาย RRU)"
+SHARED_PLAY = ([("วัด VSWR/DTF แยกทีละช่วง: RRU → Combiner → สายหลัก → Antenna", "ช่วงที่ค่าพุ่งคือจุดเสีย"),
+                ("เช็ค Connector/น้ำเข้า ที่ Combiner/Diplexer ทั้งขาเข้าและขาออก", "RRU หลายตัวเสียพร้อมกัน = อุปกรณ์ร่วม"),
+                ("เปลี่ยน Combiner/Diplexer หรือ Jumper ร่วมที่วัดเจอ", "ไม่ต้องเปลี่ยน RRU (ตัวเครื่อง Normal)"),
+                ("ให้ NOC ยืนยัน VSWR < 1.5 ทุก RRU ในเซกเตอร์", "")],
+               [("c", "Combiner/Diplexer (รุ่นเดิมของเซกเตอร์)", "×1"), ("c", "Jumper 1/2\" + Connector สำรอง", ""), ("t", "Site Master (VSWR/DTF)", ""), ("t", "ประแจทอร์ก", "")])
+
+
+def _shared_vswr(al):
+    """VSWR on 2+ different radios of one sector within a few minutes -> the shared part after them
+    (combiner / diplexer / common feeder / antenna), not each radio's own jumper. [] otherwise."""
+    rows = []
+    for a in al:
+        if a["p"].startswith("Service ") or cat_of(a) != "vswr":
+            continue
+        m = re.search(r"FieldReplaceableUnit=(" + RADIO_RE + r"),RfPort=(\w)", a["x"])
+        if not m:
+            continue
+        v = re.search(r"VSWR ([\d.]+|inf)", a["x"])
+        pid = re.search(r"P:(\d+)->([\d,]+)", a["x"])
+        rows.append({"fru": m.group(1), "port": m.group(2), "vswr": v.group(1) if v else "", "t": a["t"],
+                     "sec": set(pid.group(2).split(",")) if pid else set()})
+    if len({r["fru"] for r in rows}) < 2:
+        return []
+    from datetime import datetime
+    try:
+        ts = [datetime.strptime(r["t"], "%Y-%m-%d %H:%M:%S") for r in rows]
+    except ValueError:
+        return []
+    if (max(ts) - min(ts)).total_seconds() > 600:
+        return []
+    # sector of each radio: the cells its alarm is primary for (P:x->y / S:y->x) ; else all Service cells must be one sector
+    cell_of = {}
+    for a in al:
+        m = re.search(r"S:(\d+)->", a["x"])
+        if a["p"].startswith("Service ") and m:
+            cell_of[m.group(1)] = a["x"].split(" ")[0]
+    secs = set()
+    for r in rows:
+        ss = {re.search(r"_S0*(\d+)$", cell_of.get(i, "")) for i in r["sec"]}
+        ss = {x.group(1) for x in ss if x}
+        secs |= ss or {"?"}
+    if "?" in secs:
+        cells = {re.search(r"_S0*(\d+)$", a["x"].split(" ")[0]) for a in al if a["p"].startswith("Service ")}
+        cells = {x.group(1) for x in cells if x}
+        secs = cells if cells else ({"port:" + r["port"] for r in rows} if (max(ts) - min(ts)).total_seconds() <= 120 else {"?", "x"})
+    if len(secs) != 1:
+        return []
+    sec = secs.pop()
+    seen, out = set(), []
+    for r in rows:
+        if r["fru"] not in seen:
+            seen.add(r["fru"])
+            out.append({"fru": r["fru"], "port": r["port"], "vswr": r["vswr"], "sector": "" if sec.startswith("port:") else sec})
+    return out
+
+
 BB_BOARD = re.compile(r"^(BB|Baseband|DU[SL]|RANP)", re.I)
 
 
@@ -408,7 +465,8 @@ def diagnose(row):
     # fingerprint = what decides the cause: alarms other than X2/Xn (no times, no neighbour ids) + the cells hit.
     # A new X2 alarm or a re-run of AMOS with the same faults does not make Claude read the ticket again.
     sig = sorted({a["p"] + "|" + re.sub(r"\s*AI:.*$", "", a["x"])[:90] for a in al if cat_of(a) != "x2" and not a["p"].startswith("Service ")})
-    base_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells)
+    shared = _shared_vswr(al) if prim == "vswr" else []
+    base_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells) + ("|shared" if shared else "")
     # lga only by which root-cause alarms happened, not how often: a flapping alarm counting up does not re-read the ticket
     alarms_key = base_key + "|lga:" + str(lga.get("sig2", lga.get("sig"))) + "|sdi:" + str(sdi.get("sig"))
     old_key = base_key + "|lga:" + str(lga.get("sig")) + "|sdi:" + str(sdi.get("sig"))     # 08/12 formula, to reuse paid results
@@ -418,7 +476,7 @@ def diagnose(row):
     # "since" = the first root-cause alarm; X2 / XnC to neighbour sites and cell alarms only when nothing else exists
     first_t = min((a["t"] for a in al if cat_of(a) not in (None, "x2")),
                   default=min((a["t"] for a in al if not a["p"].startswith("Service ")), default=min((a["t"] for a in al), default="")))
-    return {
+    d = {
         "inc": str(row.get("INC Number", "")).strip(), "sev": row.get("Severity", ""), "status": row.get("Status", ""),
         "owner": row.get("Owner", ""), "site": str(row.get("Site", "")).strip().upper(), "node": row.get("Node", ""),
         "open": row.get("Open Date", ""), "checked": row.get("Timestamp", ""),
@@ -442,7 +500,29 @@ def diagnose(row):
         "hash_old": hashlib.sha1(old_key.encode("utf-8")).hexdigest()[:12],
         "root": any(cat_of(a) not in (None, "x2") for a in al),
         "source": "rules",
+        "shared": shared,
     }
+    if shared:
+        _apply_shared(d)
+    return d
+
+
+def _apply_shared(d):
+    """Card fields for VSWR on several radios of one sector: the shared combiner / diplexer, not one radio's jumper."""
+    sh = d["shared"]
+    names = " + ".join(x["fru"] + " " + x["port"] for x in sh)
+    sec = sh[0].get("sector")
+    d.update({"title": SHARED_TITLE, "fault_unit": "Combiner", "fault_port": "",
+              "where_sub": ("Sector " + sec + " · " if sec else "") + names,
+              "tech": "VSWR Over Threshold · " + " / ".join(x["fru"] + " " + x["port"] + " VSWR " + x["vswr"] for x in sh)[:90],
+              "steps": [list(x) for x in SHARED_PLAY[0]], "parts": [list(x) for x in SHARED_PLAY[1]],
+              "normal": [x["fru"] + " ตัวเครื่อง" for x in sh][:3]})
+    units = {u.get("fru"): u for u in d.get("units_all") or []}
+    d["units_sdi"] = [{"fru": x["fru"], "model": re.sub(r"\*$", "", units.get(x["fru"], {}).get("board", "")), "pn": units.get(x["fru"], {}).get("pn", ""),
+                       "sn": units.get(x["fru"], {}).get("sn", ""), "fault": units.get(x["fru"], {}).get("fault", "")} for x in sh]
+    d["why"] = "VSWR สูง " + str(len(sh)) + " RRU ต่างตัว เซกเตอร์เดียวกัน เกิดในไม่กี่นาที (+) · RRU ตัวเครื่อง FAULT OFF (+) · ต้องวัดแยกช่วงก่อนเปลี่ยน (−)"
+    d["pct"] = 85
+    d["conf"] = _level(d["pct"])
 
 
 _ws_cache = {}      # worksheet handles: opening a sheet + finding a tab costs 2 read requests each time
@@ -548,6 +628,7 @@ PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่�
 - External Alarm ขึ้นพร้อมกันทุกพอร์ตในวินาทีเดียว (Main AC + Smoke + Battery Stolen + Controller Failure) → ไม่ใช่ไฟดับจริง สงสัยกล่อง Alarm/Controller หรือสาย Alarm หลุด · cause_key=pwr · confidence 30 · ให้ NOC โทรถามหน้างานก่อน
 - Input Power Failure ที่ RRU-3 และ RRU-4 พร้อมกัน แต่เซลล์ที่ล่มชื่อไซต์อื่น (เช่น MHS6221 บน Node MHS6217) → RRU อยู่ที่ไซต์ MHS6221 · where ต้องเป็นไซต์ MHS6221 · ต้นเหตุคือแหล่งจ่ายไฟร่วม ไม่ใช่ RRU เสียทั้ง 2 ตัว
 - HW Partial Fault ที่ RRU-5 และ VSWR inf ที่ RRU-5 พอร์ต A พร้อมกัน → เช็คสาย Jumper ก่อนเปลี่ยน RRU (สายหลุดทำให้ Radio ทำงานไม่ครบได้) · confidence 60–70
+- VSWR Over Threshold ที่ RRU 2 ตัวขึ้นไป (คนละย่าน เช่น 900 กับ 700) เซกเตอร์เดียวกัน เกิดห่างกันไม่กี่นาที (อินพุตมี vswr_shared) → ต้นเหตุคืออุปกรณ์ที่ใช้ร่วมหลัง RRU: Combiner/Diplexer หรือสายหลัก/Antenna ไม่ใช่ Jumper ของ RRU ตัวเดียว · cause_key=vswr · fault_unit="Combiner" fault_port="" · title บอก Combiner/Diplexer · confidence 75–85 · ให้วัด VSWR/DTF แยกช่วงก่อนเปลี่ยน
 - alarm ที่เลือกเป็นต้นเหตุเกิดหลังเปิด Ticket หลายชั่วโมง/หลายวัน และเซลล์ที่ล่มเกิดก่อนนั้น → อาจไม่ใช่ต้นเหตุของ Ticket นี้ · confidence < 50
 
 วิธีเขียน (สำคัญมาก):
@@ -697,6 +778,11 @@ def _merge(rule, ai):
         "units_sdi": _units_for(rule, ai, key),
         "fault_ports": _ports_for(rule, ai, key),
     })
+    if rule.get("shared") and key == "vswr":
+        keep = {k: rule[k] for k in ("fault_unit", "fault_port", "units_sdi", "where_sub")}
+        if not re.search(r"Combiner|Diplexer|คอมไบ|ร่วม", d["title"], re.I):
+            keep["title"] = rule["title"]
+        d.update(keep)
     if key not in d["cats"]:
         d["cats"] = [key] + d["cats"]
         d["det"] = dict(d["det"], **{key: []})
@@ -712,7 +798,8 @@ def _payload(gs_client, d):
             "alarms": [{"time_th": _th_time(a["t"], local), "sev": a["s"], "problem": a["p"], "text": a["x"]}
                        for a in parse_alarms(_raw_text(gs_client, d["inc"]))],
             "lga_3days": d.get("lga_ai") or {"available": False},
-            "sdi": d.get("sdi_ai") or {"available": False}}
+            "sdi": d.get("sdi_ai") or {"available": False},
+            **({"vswr_shared": d["shared"]} if d.get("shared") else {})}
 
 
 class AIError(Exception):
@@ -1179,6 +1266,11 @@ def unit_of(d):
             irus = sorted({x["iru"] for x in down})
             return {"name": "Radio Dot ไม่ตอบ %d/%d" % (len(down), len(dots)), "model": down[0].get("type", ""), "port": "",
                     "link": ", ".join(irus), "sn": "", "pn": "", "low": (d.get("pct") or 0) < 50, "mism": False}
+    if d.get("shared") and d.get("fault_unit") == "Combiner":
+        sh = d["shared"]
+        return {"name": "Combiner/Diplexer", "model": "", "port": "", "sn": "", "pn": "",
+                "link": ("Sector " + sh[0]["sector"] + " · " if sh[0].get("sector") else "") + " + ".join(x["fru"] + " " + x["port"] for x in sh),
+                "low": (d.get("pct") or 0) < 50, "mism": False}
     al = d.get("evidence") or []
     sdi = d.get("sdi") or {}
     units = {u.get("fru"): u for u in (d.get("units_all") or [])}
