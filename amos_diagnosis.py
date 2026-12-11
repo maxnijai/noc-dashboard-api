@@ -433,6 +433,81 @@ def _unit_info(al, sdi, extra=""):
     return out
 
 
+CELL_MO_RE = re.compile(r"^(?:EUtranCellFDD|EUtranCellTDD|NRCellDU|NRCellCU)=")
+BB_EV_RE = re.compile(r"Too many restarts|fault-marked|Loading was rejected", re.I)
+
+
+def _is_bb_mo(mo):
+    """The baseband / DU itself (Subrack=1,Slot=1,PlugInUnit=1 or FieldReplaceableUnit=1), not a radio."""
+    mo = str(mo or "")
+    return bool(re.search(r"Slot=\d+,PlugInUnit=\d+|FieldReplaceableUnit=\d+\b", mo)) and not re.search(r"AuxPlugInUnit|RRU|ARU|AAS|IRU", mo)
+
+
+def _ts(t):
+    from datetime import datetime
+    try:
+        return datetime.strptime(str(t)[:19], "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+
+
+def _bb_restart(lga_text, al):
+    """DU restart loop that keeps the cells from coming up: lga shows 'Too many restarts. PIU fault-marked'
+    (or SW loading rejected) on the baseband and Resource Activation Timeout on cells within 30 min after.
+    -> list of episodes [{t, p, x}] (lga time, already Thai time), [] when not this pattern."""
+    if not any(a["p"] == "Resource Activation Timeout" for a in al):
+        return []
+    ev = AX.lga_events(lga_text)
+    bb = [e for e in ev if not e[1] and _is_bb_mo(e[3]) and BB_EV_RE.search(e[4])]
+    rat = [_ts(e[0]) for e in ev if not e[1] and e[2] == "Resource Activation Timeout"]
+    rat = [t for t in rat if t]
+    out, seen = [], set()
+    for ts, _c, p, mo, full in bb:
+        t = _ts(ts)
+        if not t or not any(0 <= (r - t).total_seconds() <= 1800 for r in rat):
+            continue
+        k = ts[:15]                       # one episode per 10 minutes (PIU + SW Download Failure come together)
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append({"t": ts, "p": p, "x": re.sub(r"^.*?\(", "", full).rstrip(")")[:80]})
+    return out
+
+
+def _bb_board(sdi_text, sdi):
+    """Model / PN / SN / date of the baseband (BB6630, DUS3102 ...) from sdi."""
+    for u in (sdi or {}).get("units") or []:
+        if BB_BOARD.match(u.get("board", "")):
+            return {"model": u.get("board", ""), "pn": u.get("pn", ""), "sn": u.get("sn", ""), "date": ""}
+    m = re.search(r";\s*((?:DU[SL]|BB|RANP)\w*)\s*;[^\n]*?;\s*(KDU[\w/]+)\s*;\s*(\S+)\s*;\s*(\S+)\s*;\s*(\d{8})", str(sdi_text or ""))
+    if m:
+        return {"model": m.group(1), "pn": m.group(2), "sn": m.group(4), "date": m.group(5)}
+    return {"model": "Baseband", "pn": "", "sn": "", "date": ""}
+
+
+PRE_RE = re.compile(r"Linearization|HW (?:Partial )?Fault|SW Error|Unit Restart|Resource Configuration Failure")
+
+
+def _precursor(lga_text, fu, al):
+    """Other alarms on the same radio in the 3 days before (e.g. Linearization Disturbance before a SW Error):
+    the radio was already going bad, so the team should bring a spare on the first trip."""
+    if not fu or fu == "BB" or fu == "Combiner":
+        return []
+    now = {a["p"] for a in al if ("=" + fu) in a["x"]}
+    g = OrderedDict()
+    for ts, clr, p, mo, full in AX.lga_events(lga_text):
+        m = re.match(r"(.*\S)\s+((?:FieldReplaceableUnit|AuxPlugInUnit)=\S+)$", p)
+        if m:                     # long problem names leave only one space before the MO in lga
+            p, mo = m.group(1), m.group(2)
+        if clr or p in now or not PRE_RE.search(p) or re.search(r"Power", p) or not re.search(r"(?:FieldReplaceableUnit|AuxPlugInUnit)=" + re.escape(fu) + r"\b", mo):
+            continue
+        det = re.search(r"\[\s*([^\]]+?)\s*\]", full)
+        k = (p, det.group(1) if det else "")
+        x = g.setdefault(k, {"p": p, "x": k[1], "n": 0, "first": ts})
+        x["n"] += 1
+    return [dict(v, first=_th_time(v["first"], True)) for v in g.values() if v["n"] >= 2][:3]
+
+
 def diagnose(row):
     alt = row.get("AMOS alt Output")
     al = parse_alarms(alt)
@@ -451,7 +526,13 @@ def diagnose(row):
             cats.setdefault(k, []).append(a)
     ks = sorted(cats, key=lambda k: CAT[k][2])
     prim = ks[0] if ks else None
-    cells = sorted({a["x"].split(" ")[0] for a in al if a["p"].startswith("Service ")})
+    rat_cells = {a["x"].split(" ")[0] for a in al if a["p"] == "Resource Activation Timeout" and CELL_MO_RE.match(a["x"])}
+    cells = sorted({a["x"].split(" ")[0] for a in al if a["p"].startswith("Service ")} | rat_cells)
+    bbr = _bb_restart(row.get("AMOS lga Output"), al) if lga.get("ok") and prim in ("cfg", "oth", None) else []
+    if bbr:
+        cats = OrderedDict([("hw", [])] + [(k, v) for k, v in cats.items() if k != "hw"])
+        ks = ["hw"] + [k for k in ks if k != "hw"]
+        prim = "hw"
     pct, why = _conf(prim, ks, al, row.get("Node"))
     conf = _level(pct)
     steps, parts = PLAYBOOK.get(prim or "oth", ([], []))
@@ -466,7 +547,7 @@ def diagnose(row):
     # A new X2 alarm or a re-run of AMOS with the same faults does not make Claude read the ticket again.
     sig = sorted({a["p"] + "|" + re.sub(r"\s*AI:.*$", "", a["x"])[:90] for a in al if cat_of(a) != "x2" and not a["p"].startswith("Service ")})
     shared = _shared_vswr(al) if prim == "vswr" else []
-    base_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells) + ("|shared" if shared else "")
+    base_key = PROMPT_VER + "|" + "|".join(sig) + "|" + ",".join(cells) + ("|shared" if shared else "") + ("|bbrestart" if bbr else "")
     # lga only by which root-cause alarms happened, not how often: a flapping alarm counting up does not re-read the ticket
     alarms_key = base_key + "|lga:" + str(lga.get("sig2", lga.get("sig"))) + "|sdi:" + str(sdi.get("sig"))
     old_key = base_key + "|lga:" + str(lga.get("sig")) + "|sdi:" + str(sdi.get("sig"))     # 08/12 formula, to reuse paid results
@@ -481,7 +562,7 @@ def diagnose(row):
         "owner": row.get("Owner", ""), "site": str(row.get("Site", "")).strip().upper(), "node": row.get("Node", ""),
         "open": row.get("Open Date", ""), "checked": row.get("Timestamp", ""),
         "prim": prim, "cats": ks, "det": {k: _detail(k, al) for k in ks},
-        "cells": len(cells), "cell_names": cells, "unav": any(a["p"] == "Service Unavailable" for a in al),
+        "cells": len(cells), "cell_names": cells, "unav": any(a["p"] == "Service Unavailable" for a in al) or bool(rat_cells),
         "conf": conf, "pct": pct, "why": why, "tech": tech, "title": TITLE[prim or "oth"], "where": "", "where_sub": "",
         "steps": steps, "parts": parts, "units": units,
         "evidence": _evidence(prim, al, local) if prim else [{"t": _th_time(a["t"], local), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al[:8]],
@@ -504,7 +585,41 @@ def diagnose(row):
     }
     if shared:
         _apply_shared(d)
+    if bbr:
+        _apply_bb_restart(d, bbr, _bb_board(row.get("AMOS sdi Output"), sdi), al, local)
+    elif prim == "hw" and d["fault_unit"]:
+        d["precursor"] = _precursor(row.get("AMOS lga Output"), d["fault_unit"], al)
+        if d["precursor"]:
+            pc = d["precursor"][0]
+            model = (d["units_sdi"][0].get("model") if d["units_sdi"] else "") or "RRU"
+            d["steps"].insert(1, ["เตรียม " + model + " สำรองไปด้วยตั้งแต่รอบแรก",
+                                  "ก่อนเสียมี %s ขึ้น %d ครั้ง ตั้งแต่ %s = ตัวเครื่องเริ่มเสื่อม" % (pc["p"], pc["n"], pc["first"])])
     return d
+
+
+def _apply_bb_restart(d, bbr, bb, al, local):
+    """Resource Activation Timeout on the cells because the DU keeps restarting (rule result; Claude may refine)."""
+    n = len(bbr)
+    model = bb.get("model") or "Baseband"
+    d.update({
+        "title": "Baseband %s รีสตาร์ทวน · เซลล์เปิดไม่ขึ้น" % model,
+        "tech": "Plug-In Unit General Problem · Too many restarts. PIU fault-marked",
+        "pct": 85, "conf": _level(85),
+        "why": "DU fault-marked %d รอบ แล้วเซลล์ Resource Activation Timeout ตามภายในไม่กี่นาที (+) · alarm DU หายแล้วตอนรัน alt (−)" % n,
+        "fault_unit": "BB", "fault_port": "", "fault_ports": [], "where_sub": "Baseband " + model,
+        "units_sdi": [{"fru": "BB", "model": model, "pn": bb.get("pn", ""), "sn": bb.get("sn", ""), "fault": ""}],
+        "steps": [["NOC สั่ง Restart DU ระยะไกล แล้วดูเซลล์ภายใน 10 นาที", "Resource Activation Timeout = DU บูตไม่สำเร็จ"],
+                  ["ถ้า fault-mark ซ้ำเป็นรอบที่ %d ส่งทีมเปลี่ยน %s" % (n + 1, model), "PIU fault-marked = DU รีสตาร์ทเกินที่ระบบยอม"],
+                  ["ขึ้นไซต์เช็คไฟ DC เข้า DU และอุณหภูมิตู้ก่อนเปลี่ยน", "ไฟ DC ไม่นิ่งทำให้ DU รีสตาร์ทวนได้"],
+                  ["ให้ NOC ยืนยันทุกเซลล์ Enabled หลังเปลี่ยน", ""]],
+        "parts": [["r", model + (" · " + bb["pn"] if bb.get("pn") else ""), ("ตัวเดิม SN " + bb["sn"] if bb.get("sn") else "") + (" · ผลิต " + bb["date"][:4] if bb.get("date") else "")],
+                  ["c", "สาย DC + ขั้วต่อสำรอง", ""], ["t", "มัลติมิเตอร์ DC", ""]],
+        "bb_restart": [{"t": _th_time(e["t"], True), "x": e["x"]} for e in bbr],
+        "since": _th_time(bbr[-1]["t"], True),
+        "evidence": [{"t": _th_time(e["t"], True), "s": "M", "p": e["p"], "x": "Subrack=1,Slot=1,PlugInUnit=1 (" + e["x"] + ") · lga"} for e in bbr[-3:]]
+                    + [{"t": _th_time(a["t"], local), "s": a["s"], "p": a["p"], "x": a["x"][:260]} for a in al if a["p"] == "Resource Activation Timeout"][:5],
+        "normal": [x for x in ("ไฟ", "RRU ทุกตัว") if x],
+    })
 
 
 def _apply_shared(d):
@@ -629,6 +744,8 @@ PROMPT = """คุณคือวิศวกร NOC ของ BBTEC ที่�
 - Input Power Failure ที่ RRU-3 และ RRU-4 พร้อมกัน แต่เซลล์ที่ล่มชื่อไซต์อื่น (เช่น MHS6221 บน Node MHS6217) → RRU อยู่ที่ไซต์ MHS6221 · where ต้องเป็นไซต์ MHS6221 · ต้นเหตุคือแหล่งจ่ายไฟร่วม ไม่ใช่ RRU เสียทั้ง 2 ตัว
 - HW Partial Fault ที่ RRU-5 และ VSWR inf ที่ RRU-5 พอร์ต A พร้อมกัน → เช็คสาย Jumper ก่อนเปลี่ยน RRU (สายหลุดทำให้ Radio ทำงานไม่ครบได้) · confidence 60–70
 - VSWR Over Threshold ที่ RRU 2 ตัวขึ้นไป (คนละย่าน เช่น 900 กับ 700) เซกเตอร์เดียวกัน เกิดห่างกันไม่กี่นาที (อินพุตมี vswr_shared) → ต้นเหตุคืออุปกรณ์ที่ใช้ร่วมหลัง RRU: Combiner/Diplexer หรือสายหลัก/Antenna ไม่ใช่ Jumper ของ RRU ตัวเดียว · cause_key=vswr · fault_unit="Combiner" fault_port="" · title บอก Combiner/Diplexer · confidence 75–85 · ให้วัด VSWR/DTF แยกช่วงก่อนเปลี่ยน
+- alt มีแค่ Resource Activation Timeout ที่เซลล์ แต่ lga มี Plug-In Unit General Problem "Too many restarts. PIU fault-marked" (หรือ SW Download Failure "Loading was rejected") ที่ Slot=1,PlugInUnit=1 ก่อนหน้าไม่กี่นาที → DU/Baseband รีสตาร์ทวน เซลล์จึงเปิดไม่ขึ้น (เซลล์ล่มจริง) · ไม่ใช่ Config · cause_key=hw · fault_unit="BB" · ให้ Restart DU ระยะไกลก่อน ถ้า fault-mark ซ้ำให้เปลี่ยน DU · confidence 80–88
+- Radio มี SW Error / HW Fault ตอนนี้ และ lga มี Linearization Disturbance หรือ alarm HW อื่นที่ Radio ตัวเดียวกันขึ้นซ้ำก่อนหน้า → ตัวเครื่องเริ่มเสื่อม ให้ parts ใส่ Radio สำรอง kind "c" ตั้งแต่รอบแรก
 - alarm ที่เลือกเป็นต้นเหตุเกิดหลังเปิด Ticket หลายชั่วโมง/หลายวัน และเซลล์ที่ล่มเกิดก่อนนั้น → อาจไม่ใช่ต้นเหตุของ Ticket นี้ · confidence < 50
 
 วิธีเขียน (สำคัญมาก):
@@ -749,6 +866,8 @@ def _ports_for(rule, ai, key):
 def _merge(rule, ai):
     d = dict(rule)
     key = ai.get("cause_key") if ai.get("cause_key") in CAT else rule["prim"]
+    if rule.get("bb_restart") and key != "hw":
+        return dict(rule, source="rules", ai_at=ai.get("at", ""))      # lga shows the DU restart loop: Claude reading only alt as Config is wrong
     try:
         pct = max(0, min(100, int(round(float(ai.get("confidence_pct")))))) 
     except (TypeError, ValueError):
@@ -783,6 +902,8 @@ def _merge(rule, ai):
         if not re.search(r"Combiner|Diplexer|คอมไบ|ร่วม", d["title"], re.I):
             keep["title"] = rule["title"]
         d.update(keep)
+    if rule.get("bb_restart"):
+        d.update({k: rule[k] for k in ("fault_unit", "fault_port", "units_sdi", "fault_ports")})
     if key not in d["cats"]:
         d["cats"] = [key] + d["cats"]
         d["det"] = dict(d["det"], **{key: []})
@@ -1231,6 +1352,10 @@ def line_text(d):
     if alarms:
         lines.append("🚨 " + " / ".join(alarms[:3]))
     lines.append("⚠️ " + impact)
+    if d.get("bb_restart"):
+        lines.append("⏱ DU รีสตาร์ทวน (PIU fault-marked) %d รอบ: %s" % (len(d["bb_restart"]), " · ".join(x["t"] for x in d["bb_restart"])))
+    for x in (d.get("precursor") or [])[:1]:
+        lines.append("⏱ สัญญาณเตือนก่อนเสีย: %s%s ขึ้น %d ครั้ง ตั้งแต่ %s → เตรียมตัวสำรองไปด้วย" % (x["p"], (" " + x["x"]) if x.get("x") else "", x["n"], x["first"]))
     if cells:
         lines.append("📶 Cell ที่กระทบ: " + ", ".join(cells[:8]) + (" +%d" % (len(cells) - 8) if len(cells) > 8 else ""))
     bad_names = [x for x in [d.get("fault_unit")] + [l.get("rru") for l in (d.get("sdi") or {}).get("nok") or []] if x]
