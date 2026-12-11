@@ -20992,10 +20992,12 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       : /Locked/i.test(iss) ? ['เซลล์ถูก Lock ไว้', 'ไม่ใช่ปัญหาสาย']
       : [iss, ''];
     var rx = function (v, raw) { return v == null ? (raw === '-inf' ? '<b style="color:#dc2626">ไม่มีแสง</b>' : '<span style="color:#64748b">RX ไม่มีค่า</span>') : '<b>RX ' + v + ' dBm</b>'; };
-    return '<div class="a5-fl"><div class="a5-flr"><div class="a5-box">BB<small>RiPort ' + esc(l.ril) + '</small></div>' +
+    // cascade link (RRU -> RRU): the near end is a radio port, not the baseband
+    var ne = /Near end port:FieldReplaceableUnit=((?:RRU|RD|IRU)[\w-]*),RiPort=(\w+)/.exec(iss), nName = ne ? ne[1] : 'BB';
+    return '<div class="a5-fl"><div class="a5-flr"><div class="a5-box">' + esc(nName) + '<small>' + (ne ? 'RiPort ' + esc(ne[2]) + ' · RiLink ' + esc(l.ril) : 'RiPort ' + esc(l.ril)) + '</small></div>' +
       '<div class="a5-wire' + (dead ? ' cut' : ' weak') + '"><span>' + (noLight ? '✕ ไม่มีแสง' : dead ? '✕ ลิงก์ดับ' : esc(l.len || 'Fiber')) + '</span></div>' +
       '<div class="a5-box">' + esc(l.rru || 'Radio') + '<small>ปลายสาย</small></div></div>' +
-      '<div class="a5-flv"><span>' + rx(rxDu, l.rx_du) + '<small>ที่ BB</small></span><span>' + (dl != null ? 'Loss ขาไป ' + dl + ' / ขากลับ ' + (ul != null ? ul : '-') + ' dB' : '') + '</span><span>' + rx(rxRu, l.rx_ru) + '<small>ที่ RRU</small></span></div>' +
+      '<div class="a5-flv"><span>' + rx(rxDu, l.rx_du) + '<small>ที่ ' + esc(nName) + '</small></span><span>' + (dl != null ? 'Loss ขาไป ' + dl + ' / ขากลับ ' + (ul != null ? ul : '-') + ' dB' : '') + '</span><span>' + rx(rxRu, l.rx_ru) + '<small>ที่ RRU</small></span></div>' +
       '<div class="a5-flm"><b>' + esc(meaning[0]) + '</b>' + (meaning[1] ? '<span>→ ' + esc(meaning[1]) + '</span>' : '') + (l.fromAlarm ? '<small>จาก alarm: ' + esc(iss) + '</small>' : '') + '</div></div>';
   }
   // ---------- Equipment diagram (A + C compact): Normal row -> red point -> device panel -> what it affects ----------
@@ -21121,6 +21123,8 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     if (seg !== 'fiber' && seg !== 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ไม่ใช่ต้นเหตุใบนี้ แต่ควรเช็คถ้าขึ้นไซต์</span></div>';
     else if (seg === 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ควรเช็ดหัว Fiber</span></div>';
     // history from lga that changes the field plan
+    var rc = d.rat_cause;
+    if (rc) h += '<div class="a5-warn">⏱ <span><b>' + esc(rc.t + ' ' + rc.p) + '</b>' + (rc.link ? ' · ' + esc(rc.link) : '') + ' · ขึ้นก่อนเซลล์ timeout ' + rc.mins + ' นาที · alarm หายแล้ว แต่เซลล์ยังเปิดไม่ขึ้น</span></div>';
     var br = d.bb_restart || [];
     if (br.length) h += '<div class="a5-warn">⏱ <span><b>DU รีสตาร์ทวน (PIU fault-marked) ' + br.length + ' รอบ</b> · ' + esc(br.map(function (x) { return x.t; }).join(' · ')) + ' · alarm DU หายแล้วตอนรัน alt แต่เซลล์ยังเปิดไม่ขึ้น</span></div>';
     (d.precursor || []).slice(0, 2).forEach(function (x) {
