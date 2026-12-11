@@ -21075,7 +21075,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
         var st = '', lab = 'Normal';
         if (seg === 'rcu' && p === fp) { st = 'aisg'; lab = 'AISG'; }
         else if (seg === 'cable' && fset[p]) { st = 'bad'; lab = cutLike ? '✕ CUT' : '✕ VSWR สูง'; }
-        else if (rfb[p] && seg === 'rru') { st = 'bad'; lab = 'BP=' + rfb[p].bp; }
+        else if (rfb[p] && seg === 'rru') { st = 'bad'; lab = /^D/.test(rfb[p].bp || '') ? 'ปิดใช้งาน' : 'BP=' + rfb[p].bp; }
         else if (seg === 'rru' && !Object.keys(rfb).length && fset[p]) { st = 'bad'; lab = '✕'; }
         return '<div class="a5-pt ' + st + '"><span class="h"></span><b>' + esc(p) + '</b><span class="s">' + lab + '</span></div>';
       }).join('') + '</div>';
@@ -21120,6 +21120,12 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     // abnormal but not the cause (orange)
     if (seg !== 'fiber' && seg !== 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ไม่ใช่ต้นเหตุใบนี้ แต่ควรเช็คถ้าขึ้นไซต์</span></div>';
     else if (seg === 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ควรเช็ดหัว Fiber</span></div>';
+    // history from lga that changes the field plan
+    var br = d.bb_restart || [];
+    if (br.length) h += '<div class="a5-warn">⏱ <span><b>DU รีสตาร์ทวน (PIU fault-marked) ' + br.length + ' รอบ</b> · ' + esc(br.map(function (x) { return x.t; }).join(' · ')) + ' · alarm DU หายแล้วตอนรัน alt แต่เซลล์ยังเปิดไม่ขึ้น</span></div>';
+    (d.precursor || []).slice(0, 2).forEach(function (x) {
+      h += '<div class="a5-warn">⏱ <span><b>สัญญาณเตือนก่อนเสีย</b> · ' + esc(x.p + (x.x ? ' ' + x.x : '')) + ' ขึ้น ' + x.n + ' ครั้ง ตั้งแต่ ' + esc(x.first) + ' → ตัวเครื่องเริ่มเสื่อม เตรียม ' + esc(fu || 'อุปกรณ์') + ' สำรองไปด้วย</span></div>';
+    });
     // what it affects
     var aff = seg === 'rcu' ? '📐 Tilt เสาอากาศตั้งค่าไม่ได้' : '';
     var cn = d.cells ? '📡 ' + d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') + (cells.length ? ' (' + cells.slice(0, 3).join(', ') + (cells.length > 3 ? ' …' : '') + ')' : '') : 'เซลล์ไม่ล่ม';
