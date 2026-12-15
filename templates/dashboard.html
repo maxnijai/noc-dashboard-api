@@ -3960,7 +3960,7 @@ window.p0RenderSiteType = function () {
 // Button on the 7.MB with SA1-4 P0 card. Read-only: /api/exclusive-pending?all_aging=1 (block "7.MB with SA1-4",
 // every priority). Projects Over_SLA_Day forward to the next 01:15 (Bangkok) and lists tickets that will sit in
 // aging groups 1)-4) at that snapshot - those crossing into an older group are flagged and sorted first.
-const MBFP = { rows: null, ts: 0, inflight: null, f: 'all', onlyCross: false, prov: '', reg: '', m: '', closed: {}, err: '', bm: 'MB' };
+const MBFP = { rows: null, ts: 0, inflight: null, f: 'all', onlyCross: false, prov: '', reg: '', m: '', closed: {}, err: '', bm: 'MB', sortAge: false };
 // Same panel for 7.MB and (30 Nov 2026) Online SA1-4 = 4.FBB with SA1-4. key -> sheet Bookmark / short title / file tag
 const MBFP_BM = { MB: ['7.MB with SA1-4', '7.MB', 'mb'], FBB: ['4.FBB with SA1-4', 'Online SA1-4 (4.FBB)', 'fbb'] };
 const MBFP_GROUPS = [
@@ -3998,7 +3998,7 @@ function mbfpCompute(tickets) {
 }
 window.mbfpOpen = async function (bmKey) {
   bmKey = MBFP_BM[bmKey] ? bmKey : 'MB';
-  if (MBFP.bm !== bmKey) { Object.assign(MBFP, { bm: bmKey, rows: null, ts: 0, f: 'all', onlyCross: false, prov: '', reg: '', m: '', closed: {} }); }
+  if (MBFP.bm !== bmKey) { Object.assign(MBFP, { bm: bmKey, rows: null, ts: 0, f: 'all', onlyCross: false, prov: '', reg: '', m: '', closed: {}, sortAge: false }); }
   let ov = document.getElementById('mbfp-overlay');
   if (!ov) {
     ov = document.createElement('div');
@@ -4015,7 +4015,10 @@ window.mbfpOpen = async function (bmKey) {
       if (am) { const g = am.dataset.mbfpG || 'all', m = am.dataset.mbfpM || ''; const same = MBFP.f === g && MBFP.m === m && !MBFP.prov && !MBFP.reg; MBFP.f = same ? 'all' : g; MBFP.m = same ? '' : m; MBFP.prov = ''; MBFP.reg = ''; window.mbfpRender(); if (!same) setTimeout(() => { const d = document.getElementById('mbfp-det'); if (d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30); return; }
       if (e.target.closest('[data-mbfp-cpl]')) { window.mbfpCopyFiltered(e.target.closest('[data-mbfp-cpl]')); return; }
       const rt = e.target.closest('[data-mbfp-rt]'); if (rt) { MBFP.closed[rt.dataset.mbfpRt] = !MBFP.closed[rt.dataset.mbfpRt]; window.mbfpRender(); return; }
-      if (e.target.closest('[data-mbfp-clear]')) { MBFP.f = 'all'; MBFP.prov = ''; MBFP.reg = ''; MBFP.m = ''; window.mbfpRender(); return; }
+      // 15 Dec 2026: "รวม" column is clickable - filters Detail to that Region/Province (all aging groups) and sorts Detail by Aging, oldest first.
+      const tc = e.target.closest('[data-mbfp-tot]');
+      if (tc) { const p = tc.dataset.mbfpP || '', r = tc.dataset.mbfpR || ''; const same = MBFP.sortAge && MBFP.f === 'all' && !MBFP.m && MBFP.prov === p && MBFP.reg === r; MBFP.f = 'all'; MBFP.m = ''; MBFP.prov = same ? '' : p; MBFP.reg = same ? '' : r; MBFP.sortAge = !same; window.mbfpRender(); if (!same) setTimeout(() => { const d = document.getElementById('mbfp-det'); if (d) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30); return; }
+      if (e.target.closest('[data-mbfp-clear]')) { MBFP.f = 'all'; MBFP.prov = ''; MBFP.reg = ''; MBFP.m = ''; MBFP.sortAge = false; window.mbfpRender(); return; }
       if (e.target.closest('[data-mbfp-x]')) { MBFP.onlyCross = !MBFP.onlyCross; window.mbfpRender(); return; }
       if (e.target.closest('[data-mbfp-csv]')) { window.mbfpCsv(); return; }
       if (e.target.closest('[data-mbfp-line]')) { window.mbfpLine(e.target.closest('[data-mbfp-line]')); return; }
@@ -4044,6 +4047,7 @@ window.mbfpView = function () {
   let rows = c.rows.filter(r => (!MBFP.onlyCross || r.cross) && (!MBFP.prov || (String(r.t.PROVINCE || '').trim() || '(ไม่ระบุ)') === MBFP.prov) && (!MBFP.reg || (String(r.t.Region || '').trim() || '(ไม่ระบุ)') === MBFP.reg) && (!MBFP.m || r.ml === MBFP.m));
   const base = rows;
   if (MBFP.f !== 'all') rows = rows.filter(r => String(r.to) === MBFP.f);
+  if (MBFP.sortAge) rows = rows.slice().sort((a, b) => (b.proj - a.proj) || (b.cur - a.cur));
   return { all: c.rows, base, rows, provs, snap: c.snap };
 };
 window.mbfpSummaryHtml = function (all) {
@@ -4070,7 +4074,7 @@ window.mbfpSummaryHtml = function (all) {
     const bg = kind === 'tot' ? 'background:var(--bg3);border-top:2px solid var(--border2);' : kind === 'rg' ? 'background:var(--bg3);' : '';
     return `<tr style="border-top:1px solid var(--border);${bg}${kind ? 'font-weight:800;' : ''}"><td style="padding:6px 14px;${kind === 'rg' ? 'cursor:pointer;' : ''}" ${kind === 'rg' ? `data-mbfp-rt="${esc(r)}"` : ''}>${kind === 'rg' ? (MBFP.closed[r] ? '▶ ' : '▼ ') : kind ? '' : '&nbsp;&nbsp;&nbsp;'}${esc(label)}</td>` +
       [0, 1, 2, 3].map(i => cell(o, i, p, r, kind === 'rg' || kind === 'tot')).join('') +
-      `<td style="padding:6px 14px;text-align:right;font-weight:800;">${tot}</td><td style="padding:6px 14px;text-align:right;color:#b42318;font-weight:800;">${xs ? '▲' + xs : '<span style="color:var(--text3);font-weight:400;">·</span>'}</td></tr>`;
+      `<td style="padding:5px 14px;text-align:right;">${tot ? `<span data-mbfp-tot data-mbfp-p="${esc(p)}" data-mbfp-r="${esc(r)}" title="คลิกเพื่อดู Detail ของ${esc(label)} เรียงตาม Aging มาก → น้อย" style="display:inline-block;min-width:38px;text-align:center;border-radius:5px;padding:2px 8px;font-weight:800;font-size:13.5px;cursor:pointer;background:var(--bg3);border:1px solid var(--border2);${MBFP.sortAge && MBFP.f === 'all' && !MBFP.m && MBFP.prov === p && MBFP.reg === r ? 'outline:2px solid #2563eb;outline-offset:-2px;' : ''}">${tot}</span>` : '<span style="color:var(--text3);">0</span>'}</td><td style="padding:6px 14px;text-align:right;color:#b42318;font-weight:800;">${xs ? '▲' + xs : '<span style="color:var(--text3);font-weight:400;">·</span>'}</td></tr>`;
   };
   let body = '', grand = zero();
   rgNames.forEach(rg => {
@@ -4081,7 +4085,7 @@ window.mbfpSummaryHtml = function (all) {
   });
   body += row('รวมทั้งหมด', grand, '', '', 'tot');
   const th = MBFP_GROUPS.map(g => `<th style="width:13%;padding:7px 14px;text-align:right;font-size:12.5px;text-transform:none;white-space:nowrap;background:${g.bg};color:${g.fg};">${esc(g.n + ') ' + g.name.split(' : ')[1].replace('<', '<').replace('>', '>'))}</th>`).join('');
-  return `<div><div style="font-weight:700;margin-bottom:6px;font-size:13px;">สรุปแยกตาม Region / จังหวัด × กลุ่ม Aging @01:15 <span style="font-weight:400;font-size:12px;color:var(--text3);">(คลิกตัวเลขเพื่อกรองตาราง Detail · คลิกแถว Region เพื่อพับ/ขยาย)</span></div>
+  return `<div><div style="font-weight:700;margin-bottom:6px;font-size:13px;">สรุปแยกตาม Region / จังหวัด × กลุ่ม Aging @01:15 <span style="font-weight:400;font-size:12px;color:var(--text3);">(คลิกตัวเลขเพื่อกรองตาราง Detail · คลิก “รวม” = ดูทุกกลุ่ม เรียง Aging มาก → น้อย · คลิกแถว Region เพื่อพับ/ขยาย)</span></div>
     <div style="overflow-x:auto;border:1px solid var(--border);border-radius:6px;"><table style="border-collapse:collapse;width:100%;table-layout:fixed;font-size:12.5px;min-width:900px;"><thead><tr><th style="width:21%;padding:7px 14px;text-align:left;font-size:11.5px;text-transform:none;background:var(--bg3);color:var(--text2);">Region / จังหวัด</th>${th}<th style="width:8%;padding:7px 14px;text-align:right;font-size:11.5px;background:var(--bg3);color:var(--text2);">รวม</th><th style="width:11%;padding:7px 14px;text-align:right;font-size:11.5px;background:var(--bg3);color:var(--text2);">ข้ามเข้าใหม่</th></tr></thead><tbody>${body}</tbody></table></div>
     <div style="font-size:11.5px;color:var(--text3);margin-top:6px;">ตัวเลขใหญ่ = จำนวน Ticket ที่จะอยู่ในกลุ่มนั้น @01:15 · <b style="color:#b42318;">▲n</b> = ใบที่ข้ามเข้ามาใหม่ · แถบสีและความเข้มของพื้นเพิ่มตามจำนวน · แถวรวมตรงกับ 4 การ์ดด้านบน</div></div>`;
 };
@@ -4205,7 +4209,7 @@ window.mbfpRender = function () {
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:12px;">
       ${chip('all', 'ทั้งหมด ' + v.base.length, MBFP.f === 'all')}${MBFP_GROUPS.map(g => chip(String(g.n), '→ ' + g.short + ' · ' + cnt(g.n), MBFP.f === String(g.n))).join('')}
       <label style="margin-left:10px;display:flex;gap:4px;align-items:center;cursor:pointer;"><input type="checkbox" data-mbfp-x ${MBFP.onlyCross ? 'checked' : ''}> เฉพาะใบที่จะข้ามกลุ่ม</label>
-      ${(MBFP.f !== 'all' || MBFP.prov || MBFP.reg || MBFP.m) ? '<span style="color:var(--text3);">กำลังกรอง: <b style="color:var(--text);">' + esc([MBFP.reg, MBFP.prov, MBFP.f !== 'all' ? MBFP_GROUPS[+MBFP.f - 1].name : '', MBFP.m ? 'Mateline: ' + MBFP_ML.filter(x => x[0] === MBFP.m)[0][1] : ''].filter(Boolean).join(' · ')) + '</b></span> <button type="button" data-mbfp-clear style="border:0;background:none;color:#2563eb;text-decoration:underline;cursor:pointer;font:inherit;">ล้างตัวกรอง</button>'  + ' <button type="button" data-mbfp-cpl style="border:1px solid #16a34a;background:#16a34a;color:#fff;border-radius:6px;padding:3px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;">📋 Copy ส่ง LINE</button>' : ''}<span style="color:var(--text3);">จังหวัด:</span><select data-mbfp-prov style="font:inherit;font-size:12px;padding:2px 6px;border:1px solid var(--border2);border-radius:6px;background:var(--bg3);color:var(--text);"><option value="">ทั้งหมด</option>${v.provs.map(p => `<option value="${esc(p)}" ${MBFP.prov === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+      ${(MBFP.f !== 'all' || MBFP.prov || MBFP.reg || MBFP.m || MBFP.sortAge) ? '<span style="color:var(--text3);">กำลังกรอง: <b style="color:var(--text);">' + esc([MBFP.reg, MBFP.prov, MBFP.f !== 'all' ? MBFP_GROUPS[+MBFP.f - 1].name : '', MBFP.m ? 'Mateline: ' + MBFP_ML.filter(x => x[0] === MBFP.m)[0][1] : '', MBFP.sortAge ? 'เรียง Aging มาก → น้อย' : ''].filter(Boolean).join(' · ')) + '</b></span> <button type="button" data-mbfp-clear style="border:0;background:none;color:#2563eb;text-decoration:underline;cursor:pointer;font:inherit;">ล้างตัวกรอง</button>'  + ' <button type="button" data-mbfp-cpl style="border:1px solid #16a34a;background:#16a34a;color:#fff;border-radius:6px;padding:3px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;">📋 Copy ส่ง LINE</button>' : ''}<span style="color:var(--text3);">จังหวัด:</span><select data-mbfp-prov style="font:inherit;font-size:12px;padding:2px 6px;border:1px solid var(--border2);border-radius:6px;background:var(--bg3);color:var(--text);"><option value="">ทั้งหมด</option>${v.provs.map(p => `<option value="${esc(p)}" ${MBFP.prov === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
     </div>
     <div id="mbfp-det" style="flex:0 0 auto;overflow:auto;border:1px solid var(--border);border-radius:6px;max-height:62vh;"><table style="border-collapse:collapse;width:100%;font-size:12.5px;min-width:1800px;"><thead><tr>${th}</tr></thead><tbody>${body || '<tr><td colspan="14" style="padding:18px;text-align:center;color:var(--text3);">ไม่มี Ticket ตามเงื่อนไข</td></tr>'}</tbody></table></div>
     <div style="font-size:11.5px;color:var(--text3);line-height:1.7;">วิธีคิด: Over SLA (วัน) ตอนนี้ + เวลาที่เหลือถึง 01:15 รอบถัดไป แล้วจัดกลุ่ม &gt;30 / 7–30 / 3–7 / 1–3 วัน · "→" = ใบที่จะข้ามเข้ากลุ่มที่เก่ากว่าเดิม (เรียงใบที่ใกล้ข้ามที่สุดก่อน) · ใบที่อยู่ในกลุ่มนั้นอยู่แล้วแสดง "คงเดิม" · ขอบเขตเดียวกับ Bookmark 7.MB with SA1-4 ทุก Priority (ไม่ใช่เฉพาะ P0) · ข้อมูลสดจากชีต อัปเดตทุก 60 วินาที</div>
@@ -20695,10 +20699,6 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
 .a5-ok{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:7px 11px;border-radius:10px;background:var(--green-bg);font-size:13.5px}
 .a5-ok b{color:var(--green)}.a5-ok span{white-space:nowrap}.a5-ok span+span::before{content:"·";margin-right:6px;color:var(--text3)}
 .a5-ln{width:3px;height:12px;background:var(--green);margin-left:26px;border-radius:2px}.a5-ln.bad{background:repeating-linear-gradient(#dc2626 0 4px,transparent 4px 7px)}
-.a5-cmb{display:grid;gap:6px}.a5-cmb .rr{display:grid;gap:8px}.a5-cmb .rr>div{border-radius:10px;background:linear-gradient(#eef2f6,#dbe3ec);border:2px solid #c3ced9;padding:7px 9px;color:#17212e;font-size:12.5px;min-width:0}
-.a5-cmb .rr b{font-size:14px}.a5-cmb .rr .p{color:#dc2626;font-weight:800}.a5-cmb .ar{text-align:center;color:#dc2626;font-weight:900;line-height:1}
-.a5-cmb .cb{border-radius:10px;border:2px dashed #dc2626;background:var(--red-bg);padding:8px 10px;text-align:center;font-weight:800;color:#dc2626}
-.a5-cmb .cb small{display:block;font-weight:500;color:var(--text2);font-size:12px}.a5-cmb .an{text-align:center;font-size:12.5px;color:var(--text2)}
 .a5-red{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 11px;border-radius:10px;background:var(--red-bg);outline:2px solid #dc2626}
 .a5-red .ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#dc2626;color:#fff;font-weight:900}
 .a5-red .nm{font-weight:800;font-size:15px;min-width:0}.a5-red small{display:block;font-weight:500;font-size:12.5px;color:var(--text2)}.a5-red .st{color:#dc2626;font-weight:800}
@@ -20992,12 +20992,10 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       : /Locked/i.test(iss) ? ['เซลล์ถูก Lock ไว้', 'ไม่ใช่ปัญหาสาย']
       : [iss, ''];
     var rx = function (v, raw) { return v == null ? (raw === '-inf' ? '<b style="color:#dc2626">ไม่มีแสง</b>' : '<span style="color:#64748b">RX ไม่มีค่า</span>') : '<b>RX ' + v + ' dBm</b>'; };
-    // cascade link (RRU -> RRU): the near end is a radio port, not the baseband
-    var ne = /Near end port:FieldReplaceableUnit=((?:RRU|RD|IRU)[\w-]*),RiPort=(\w+)/.exec(iss), nName = ne ? ne[1] : 'BB';
-    return '<div class="a5-fl"><div class="a5-flr"><div class="a5-box">' + esc(nName) + '<small>' + (ne ? 'RiPort ' + esc(ne[2]) + ' · RiLink ' + esc(l.ril) : 'RiPort ' + esc(l.ril)) + '</small></div>' +
+    return '<div class="a5-fl"><div class="a5-flr"><div class="a5-box">BB<small>RiPort ' + esc(l.ril) + '</small></div>' +
       '<div class="a5-wire' + (dead ? ' cut' : ' weak') + '"><span>' + (noLight ? '✕ ไม่มีแสง' : dead ? '✕ ลิงก์ดับ' : esc(l.len || 'Fiber')) + '</span></div>' +
       '<div class="a5-box">' + esc(l.rru || 'Radio') + '<small>ปลายสาย</small></div></div>' +
-      '<div class="a5-flv"><span>' + rx(rxDu, l.rx_du) + '<small>ที่ ' + esc(nName) + '</small></span><span>' + (dl != null ? 'Loss ขาไป ' + dl + ' / ขากลับ ' + (ul != null ? ul : '-') + ' dB' : '') + '</span><span>' + rx(rxRu, l.rx_ru) + '<small>ที่ RRU</small></span></div>' +
+      '<div class="a5-flv"><span>' + rx(rxDu, l.rx_du) + '<small>ที่ BB</small></span><span>' + (dl != null ? 'Loss ขาไป ' + dl + ' / ขากลับ ' + (ul != null ? ul : '-') + ' dB' : '') + '</span><span>' + rx(rxRu, l.rx_ru) + '<small>ที่ RRU</small></span></div>' +
       '<div class="a5-flm"><b>' + esc(meaning[0]) + '</b>' + (meaning[1] ? '<span>→ ' + esc(meaning[1]) + '</span>' : '') + (l.fromAlarm ? '<small>จาก alarm: ' + esc(iss) + '</small>' : '') + '</div></div>';
   }
   // ---------- Equipment diagram (A + C compact): Normal row -> red point -> device panel -> what it affects ----------
@@ -21023,10 +21021,6 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     var dots = sdi.dots || [], dotAl = ev.some(function (a) { return /^Indoor RAP/.test(a.p); });
     var seg = dots.length && dotAl && /^(hw|cpri|vswr|oth|rx)$/.test(cause) ? 'dot' : /^(pwr|bat)$/.test(cause) ? 'power' : cause === 'ret' ? 'rcu' : cause === 'vswr' ? 'cable' : /^(cpri|ber)$/.test(cause) ? 'fiber'
       : /^(hw|rx)$/.test(cause) ? (isBB ? 'bb' : fu ? 'rru' : 'other') : 'other';
-    // VSWR on 2+ radios of one sector at the same time: the shared combiner / diplexer after them
-    var shr = d.shared || [];
-    if (seg === 'cable' && shr.length > 1 && fu === 'Combiner') seg = 'comb';
-    var shSec = shr.length && shr[0].sector ? 'Sector ' + shr[0].sector : '';
     // RET: which RCU (AntennaUnitGroup / AntennaNearUnit) the alarms name, and the RCUs on the same group from sdi
     var retBad = {}, retAug = '';
     ev.forEach(function (a) { var m = /AntennaUnitGroup=(\d+),AntennaNearUnit=(\d+)/.exec(a.x || ''); if (m) { retBad[m[2]] = 1; retAug = retAug || m[1]; } });
@@ -21042,17 +21036,16 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     if ((seg === 'cable' || (seg === 'rcu' && !cppRet)) && fu && !/ARETU|RET/i.test(fu)) ok.push(fu + ' ตัวเครื่อง');
     else if (seg === 'rcu' && cppRet) ok.push('RRU ทุกตัว');
     else if (seg === 'bb' || seg === 'power') ok.push('RRU ทุกตัว');
-    else if (seg === 'comb') shr.forEach(function (x) { ok.push(x.fru + ' ตัวเครื่อง'); });
     if (seg === 'rcu' && !cppRet && rets.length && rets.some(function (r) { return !retBad[r.anu]; })) ok.push('สาย AISG หลัก');
     var secBad = Object.keys(retSec).sort();
     var irus = []; dots.forEach(function (x) { if (irus.indexOf(x.iru) < 0) irus.push(x.iru); });
     if (seg === 'dot') { ok = ok.filter(function (x) { return !/^RRU/.test(x); }); ok.push('IRU ' + irus.length + ' ตัว'); }
     var red = { power: ['ไฟเข้า (AC → Rectifier → แบต)', mainAl, 'เสีย'], bb: [fu === 'BB' ? 'Baseband' : fu, mainAl, 'เสีย'],
-      rru: [fu, mainAl, 'เสีย'], comb: ['Combiner/Diplexer' + (shSec ? ' · ' + shSec : ''), 'VSWR Over Threshold ' + shr.length + ' RRU พร้อมกัน (สายร่วมหลัง RRU)', 'สงสัย'], cable: ['สาย Jumper' + (fp ? ' พอร์ต ' + fp : ''), mainAl || 'VSWR', 'เสีย'],
+      rru: [fu, mainAl, 'เสีย'], cable: ['สาย Jumper' + (fp ? ' พอร์ต ' + fp : ''), mainAl || 'VSWR', 'เสีย'],
       fiber: ['Fiber (CPRI)' + (nok[0] ? ' RiLink ' + nok[0].ril + ' → ' + nok[0].rru : ''), nok[0] ? nok[0].issue : mainAl, 'เสีย'],
       rcu: cppRet || !Object.keys(retBad).length ? ['ตัวควบคุม RET (ARETU) Sector ' + (secBad.join(', ') || '?'), mainAl, 'ไม่ตอบ'] : ['RCU ตัวที่ ' + Object.keys(retBad).sort().join(', '), mainAl, 'ไม่ตอบ'], other: [d.title || c[1], mainAl, 'เสีย'],
       dot: ['Radio Dot ไม่ตอบ ' + dots.filter(function (x) { return x.st === '0'; }).length + ' จาก ' + dots.length + ' ตัว', 'Indoor RAP No Connection', 'เสีย'] }[seg];
-    var where = { comb: 'Combiner/Diplexer ร่วม · ' + shr.map(function (x) { return x.fru + ' ' + x.port; }).join(' + '), power: 'ไฟ DC ในตู้', bb: 'Baseband (ในตู้)', rru: fu + ' (ตัว Radio)', cable: 'สาย Jumper · ' + fu + (fp ? ' พอร์ต ' + fp : ''),
+    var where = { power: 'ไฟ DC ในตู้', bb: 'Baseband (ในตู้)', rru: fu + ' (ตัว Radio)', cable: 'สาย Jumper · ' + fu + (fp ? ' พอร์ต ' + fp : ''),
       fiber: red[0], rcu: red[0] + (fu && !cppRet && !/ARETU/i.test(fu) ? ' · ต่อจาก ' + fu + (fp ? ' พอร์ต ' + fp : '') : ''), other: d.where || c[1], dot: 'Radio Dot / สาย LAN ฝั่ง Indoor' }[seg];
     var h = '<div class="a4-dg"><div class="a4-dt">จุดเสีย: <span>' + esc(where) + '</span></div>';
     if (ok.length) h += '<div class="a5-ok">✅ ' + ok.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + ' <b>Normal</b></div><div class="a5-ln bad"></div>';
@@ -21077,22 +21070,12 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
         var st = '', lab = 'Normal';
         if (seg === 'rcu' && p === fp) { st = 'aisg'; lab = 'AISG'; }
         else if (seg === 'cable' && fset[p]) { st = 'bad'; lab = cutLike ? '✕ CUT' : '✕ VSWR สูง'; }
-        else if (rfb[p] && seg === 'rru') { st = 'bad'; lab = /^D/.test(rfb[p].bp || '') ? 'ปิดใช้งาน' : 'BP=' + rfb[p].bp; }
+        else if (rfb[p] && seg === 'rru') { st = 'bad'; lab = 'BP=' + rfb[p].bp; }
         else if (seg === 'rru' && !Object.keys(rfb).length && fset[p]) { st = 'bad'; lab = '✕'; }
         return '<div class="a5-pt ' + st + '"><span class="h"></span><b>' + esc(p) + '</b><span class="s">' + lab + '</span></div>';
       }).join('') + '</div>';
     };
-    if (seg === 'comb') {
-      var uu = function (n) { return (d.units_sdi || []).filter(function (x) { return x.fru === n; })[0] || {}; };
-      panel = '<div class="a5-cmb"><div class="rr" style="grid-template-columns:repeat(' + shr.length + ',minmax(0,1fr))">' + shr.map(function (x) {
-        var m = uu(x.fru);
-        return '<div><b>' + esc(x.fru) + '</b>' + (m.model ? ' <span class="a4-mtag">' + esc(m.model) + '</span>' : '') + '<div class="a5-sn">FAULT OFF · ตัวเครื่อง Normal</div>' +
-          '<div class="p">พอร์ต ' + esc(x.port) + ' · ✕ VSWR ' + esc(x.vswr || 'สูง') + '</div></div>';
-      }).join('') + '</div><div class="ar">↓ ' + shr.map(function () { return '↓'; }).slice(1).join(' ') + '</div>' +
-        '<div class="cb">✕ Combiner / Diplexer' + (shSec ? ' · ' + esc(shSec) : '') + '<small>จุดร่วมของ ' + esc(shr.map(function (x) { return x.fru; }).join(' + ')) + ' · RRU หลายตัวเสียพร้อมกัน = ไม่ใช่ Jumper ตัวเดียว</small></div>' +
-        '<div class="an">↓ สายหลัก (Feeder) → Antenna' + (shSec ? ' ' + esc(shSec) : '') + ' · ถ้าวัดแล้ว Combiner ปกติ ให้ไล่ต่อช่วงนี้</div></div>';
-    }
-    else if (seg === 'rru' && fu) panel = dev(fu, true, mainAl || 'Fault', true, portRow());
+    if (seg === 'rru' && fu) panel = dev(fu, true, mainAl || 'Fault', true, portRow());
     else if (seg === 'cable' && fu) panel = dev(fu, false, 'FAULT OFF', false, portRow());
     else if (seg === 'bb') panel = dev('Baseband', true, mainAl || 'Fault', true, nok.length ? '<div class="a5-sn">RiPort (สาย CPRI ไป RRU)</div><div class="a5-rip">' + nok.slice(0, 8).map(function (l) { return '<div class="bad">' + esc(l.ril) + '</div>'; }).join('') + (tot.links > nok.length ? '<div class="na">+' + (tot.links - nok.length) + ' OK</div>' : '') + '</div>' : '');
     else if (seg === 'rcu' && cppRet) {
@@ -21122,14 +21105,6 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
     // abnormal but not the cause (orange)
     if (seg !== 'fiber' && seg !== 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ไม่ใช่ต้นเหตุใบนี้ แต่ควรเช็คถ้าขึ้นไซต์</span></div>';
     else if (seg === 'bb' && nok.length) h += '<div class="a5-warn">⚠ <span><b>Fiber (CPRI) NOK ' + nok.length + '/' + (tot.links || nok.length) + '</b> · ' + esc(nok.slice(0, 4).map(function (l) { return l.ril + '→' + l.rru; }).join(' ')) + ' · ควรเช็ดหัว Fiber</span></div>';
-    // history from lga that changes the field plan
-    var rc = d.rat_cause;
-    if (rc) h += '<div class="a5-warn">⏱ <span><b>' + esc(rc.t + ' ' + rc.p) + '</b>' + (rc.link ? ' · ' + esc(rc.link) : '') + ' · ขึ้นก่อนเซลล์ timeout ' + rc.mins + ' นาที · alarm หายแล้ว แต่เซลล์ยังเปิดไม่ขึ้น</span></div>';
-    var br = d.bb_restart || [];
-    if (br.length) h += '<div class="a5-warn">⏱ <span><b>DU รีสตาร์ทวน (PIU fault-marked) ' + br.length + ' รอบ</b> · ' + esc(br.map(function (x) { return x.t; }).join(' · ')) + ' · alarm DU หายแล้วตอนรัน alt แต่เซลล์ยังเปิดไม่ขึ้น</span></div>';
-    (d.precursor || []).slice(0, 2).forEach(function (x) {
-      h += '<div class="a5-warn">⏱ <span><b>สัญญาณเตือนก่อนเสีย</b> · ' + esc(x.p + (x.x ? ' ' + x.x : '')) + ' ขึ้น ' + x.n + ' ครั้ง ตั้งแต่ ' + esc(x.first) + ' → ตัวเครื่องเริ่มเสื่อม เตรียม ' + esc(fu || 'อุปกรณ์') + ' สำรองไปด้วย</span></div>';
-    });
     // what it affects
     var aff = seg === 'rcu' ? '📐 Tilt เสาอากาศตั้งค่าไม่ได้' : '';
     var cn = d.cells ? '📡 ' + d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') + (cells.length ? ' (' + cells.slice(0, 3).join(', ') + (cells.length > 3 ? ' …' : '') + ')' : '') : 'เซลล์ไม่ล่ม';
@@ -21148,7 +21123,7 @@ table.pr-t tr.sb td{background:rgba(255,255,255,.07);font-weight:700}table.pr-t 
       '<span class="a4-pct" style="color:' + col + ';background:' + pctBg(pct) + '">ความเชื่อมั่น ' + pct + '%</span>' + (pct < 50 ? ' <b style="color:#b45309">⏸ รอ NOC ยืนยันก่อนสั่งงาน</b>' : '') + '</div>';
     if (mism.length) h += '<div class="a4-warn">⚠ ข้อมูล lga/sdi ไม่ตรง Node · ' + esc(mism.join(' · ')) + ' · วิเคราะห์จาก alarm ปัจจุบันอย่างเดียว</div>';
     h += '<div class="a4-b3"><div class="a4-bx"><small>📍 ไซต์</small><b>' + esc(d.where || ('ไซต์ ' + (d.site || '-'))) + '</b>' +
-      (u && !(d.shared || []).length ? '<span class="a4-mtag">' + esc(u.model) + '</span>' : '') + (fu ? '<small>' + esc((d.shared || []).length && fu === 'Combiner' ? 'Combiner/Diplexer · ' + (d.where_sub || '') : fu + (fp ? ' · พอร์ต ' + fp : '')) + '</small>' : d.where_sub ? '<small>' + esc(d.where_sub) + '</small>' : '') + '</div>' +
+      (u ? '<span class="a4-mtag">' + esc(u.model) + '</span>' : '') + (fu ? '<small>' + esc(fu + (fp ? ' · พอร์ต ' + fp : '')) + '</small>' : d.where_sub ? '<small>' + esc(d.where_sub) + '</small>' : '') + '</div>' +
       '<div class="a4-bx"><small>⏱ เริ่มตั้งแต่ (เวลาไทย)</small><b>' + esc(d.since || '-') + '</b><small>alt ' + esc(d.tz || 'UTC') + ' · ตรวจ ' + esc(d.checked || '') + '</small></div>' +
       '<div class="a4-bx imp"><small>⚠️ ผลกระทบ</small><b>' + esc(d.cells ? d.cells + ' เซลล์ ' + (d.unav ? 'Service Unavailable' : 'Degraded') : 'ไม่กระทบเซลล์') + '</b>' +
       cells.slice(0, 6).map(function (x) { return '<span class="a4-cell">' + esc(x) + '</span>'; }).join('') + (cells.length > 6 ? '<small>+' + (cells.length - 6) + ' เซลล์</small>' : '') + '</div></div>';
